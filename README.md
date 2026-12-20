@@ -79,5 +79,7 @@ v1.17: "Edit place" button in the big photo view (photos with a place, not in ed
 view the photo came from and picks the photo, so only its new spot on the trail is left to tap. Typing `?edit` still works too.
 v1.18: in edit mode the map's and the 3D view's Close button says "Done" and leaves edit mode (normal page at the map, after any save on its way).
 v1.19: Done reopens the same view (3D or map) in normal mode (`?view=3d|map`) instead of dropping you on the page.
+v1.20: photos within 200 m of each other in the 3D view stand side by side on one pole (before: only the first got a flag, the others
+only through the viewer's arrows; Bart's two "Crossing Chert Creek" photos, 26 and 27, showed as one).
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

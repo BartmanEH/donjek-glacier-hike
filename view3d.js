@@ -156,8 +156,10 @@ export async function create(stage, route, sign, photos) {
       pins.push({ p: path[s.i], dotPin: sp, pic, thumb: s.photo.thumb, loaded: false, camp: s.camp });
       return;
     }
-    const p = path[s.i], l = pins.filter(n => !n.camp).pop();
-    if (l && Math.hypot(p[0] - l.p[0], p[1] - l.p[1]) < 0.2) return;      // one flag per place; the viewer's arrows reach the others
+    // BEFORE v1.20: a photo within 200 m of the last flag got none ("one flag per place; the viewer's arrows reach the others").
+    // WHY: Bart, 2026-12-20: the two "Crossing Chert Creek" photos, moved 90 m apart, showed as one. NOW: it stands beside it, k flags to the right.
+    const p0 = path[s.i], l = pins.filter(n => !n.camp).pop(), shared = l && Math.hypot(p0[0] - l.p[0], p0[1] - l.p[1]) < 0.2;
+    const p = shared ? l.p : p0, k = shared ? l.k + 1 : 0;
     const spot = toMap(p);
     const dotPin = flag(spot, 0.12, 22, 18, (g, x, y) => {                // from afar: a small camera
       g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
@@ -166,8 +168,9 @@ export async function create(stage, route, sign, photos) {
     });
     const pic = flag(spot, 0.12, 78, 54, () => {});                        // close by: the photo itself
     pic.visible = false;
+    if (k) { dotPin.center.x -= k * 1.1; pic.center.x -= k * 1.05; }        // v1.20: side by side on the same pole
     dotPin.userData.photo = pic.userData.photo = s.photo;
-    pins.push({ p, dotPin, pic, thumb: s.photo.thumb, loaded: false });
+    pins.push({ p, k, dotPin, pic, thumb: s.photo.thumb, loaded: false });
    });
    pinPoles.geometry.dispose(); pinPoles.geometry = new THREE.BufferGeometry();
    pinPoles.geometry.setAttribute('position', new THREE.Float32BufferAttribute(poles, 3));
@@ -339,7 +342,7 @@ export async function create(stage, route, sign, photos) {
         if (!sp.visible || !sp.userData.photo) return;
         v.copy(sp.position).project(camera);
         if (v.z > 1) return;
-        const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * hgt, d = camera.position.distanceTo(sp.position);
+        const px = (v.x + 1) / 2 * w + (0.5 - sp.center.x) * a, py = (1 - v.y) / 2 * hgt, d = camera.position.distanceTo(sp.position);
         if (Math.abs(x - px) < a / 2 + 4 && y < py + 6 && y > py - b - 4 && d < dist && seen(sp)) { best = sp.userData.photo; dist = d; }
       });
       return best;
