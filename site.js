@@ -650,6 +650,15 @@
       bars.push(made);
     });
     $('flyrow').hidden = true;      // room for the edit buttons on phones
+    // BEFORE v1.18: no way out of edit mode but editing the address. WHY: Bart, 2026-12-20: "there's no way out of edit mode".
+    // NOW: Close says "Done" in edit mode and goes back to the normal page at the map, after any save still on its way.
+    ['mapClose', 'close3d'].forEach(function (id) {
+      $(id).textContent = 'Done';
+      $(id).addEventListener('click', function () {
+        var sec = document.querySelector('.bigmap').closest('[id]'), go = function () { location.href = location.pathname + (sec ? '#' + sec.id : ''); };
+        line.then(go, go);
+      });
+    });
     buttons();
   }
   function startEdit() {

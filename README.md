@@ -77,5 +77,6 @@ v1.16: a tap on the red trail in the 3D view jumps the dot there (`jumpOrOpen()`
 elevation profile; where the trail passes a spot twice, the pass nearer the dot wins. A tap on a photo still opens it.
 v1.17: "Edit place" button in the big photo view (photos with a place, not in edit mode): reloads as `?edit&photo=N&view=3d|map`, opens the
 view the photo came from and picks the photo, so only its new spot on the trail is left to tap. Typing `?edit` still works too.
+v1.18: in edit mode the map's and the 3D view's Close button says "Done" and leaves edit mode (normal page at the map, after any save on its way).
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`
