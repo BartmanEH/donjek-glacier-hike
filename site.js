@@ -118,6 +118,27 @@
     }
     return all;
   }
+  // Satellite (v1.9): Esri World Imagery (Web Mercator, 256 px tiles) instead of the topo tiles, clipped to the map's frame.
+  // The key is a "private application" key, so Esri can't limit it to this site; it may only read basemaps and the account has
+  // no billing, so a copied key can at worst use up the month's free tiles. It expires about 2027-12-20 (see README).
+  var ESRI = 'AAPTaAdOzvqq8fBZLUyrbIC8RIw..ZR8_Qe0C2gg8Vr8j7-5qvNUQxJFDQQbVxjajNlMMkFWRtXAwaFgTmxguaL7OxnfSh2WaABHVuR7wdXxnuAjbePHR_LUbzkW5ddysOfXDuzobyM1s4vU-weTftJ99HR8Yr_M_jpnKowKnBWUgZTr04FyaSM7ZMCTT6tT3xe1gdn2WpTcBGaSxcrBme94NzbPkwunf5G5LJY0Og5vzRWQ7B817pqirigU_mRDn7oKaW_rMPGVPkwWbAtUvf_2Tlg..AT1_MqAM2mV5';
+  var sat = false, WORLD = 20037508.342787;
+  function esri(z, r) {
+    var T = 2 * WORLD / Math.pow(2, z);
+    function px(m) { return x + (m + 15546880) / 55660 * W * s; }   // metres to screen
+    function py(n) { return y + (8721044 - n) / 64848 * H * s; }
+    var m0 = -15546880 + Math.max(0, -x / s) / W * 55660, m1 = -15546880 + Math.min(W, (stage.clientWidth - x) / s) / W * 55660;
+    var n0 = 8721044 - Math.max(0, -y / s) / H * 64848, n1 = 8721044 - Math.min(H, (stage.clientHeight - y) / s) / H * 64848;
+    for (var j = Math.floor((WORLD - n0) / T); j <= Math.floor((WORLD - n1) / T); j++) for (var i = Math.floor((m0 + WORLD) / T); i <= Math.floor((m1 + WORLD) / T); i++) {
+      var key = 'e' + z + '/' + j + '/' + i, im = tiles.get(key);
+      if (!im) { im = new Image(); im.onload = redraw; im.src = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + j + '/' + i + '?token=' + ESRI; }
+      tiles.delete(key); tiles.set(key, im);
+      if (!im.complete || !im.naturalWidth) continue;
+      var a = Math.round(px(i * T - WORLD) * r), b = Math.round(py(WORLD - j * T) * r);
+      var c = Math.round(px((i + 1) * T - WORLD) * r), d = Math.round(py(WORLD - (j + 1) * T) * r);
+      pen.drawImage(im, a, b, c - a, d - b);
+    }
+  }
   function draw() {
     queued = false;
     var w = stage.clientWidth, h = stage.clientHeight, r = window.devicePixelRatio || 1;
@@ -127,7 +148,13 @@
     pen.imageSmoothingQuality = 'high';
     // The tiles' labels are drawn at double size, so a level is right when it is about twice as wide as the map on screen.
     var z = Math.max(0, Math.min(3, Math.round(Math.log2(W * s * 2 / 1200))));
-    for (var k = 0; k <= z; k++) level(k, r, k === 0 || k === z);
+    if (sat) {
+      // the Esri level whose pixels are at least as fine as the screen's (a map pixel is 11.596 m), a coarser one under it while loading
+      var e = Math.max(9, Math.min(17, Math.ceil(Math.log2(s * r / 11.596 * 2 * WORLD / 256))));
+      pen.save(); pen.beginPath(); pen.rect(x * r, y * r, W * s * r, H * s * r); pen.clip();
+      esri(Math.max(9, e - 3), r); esri(e, r);
+      pen.restore();
+    } else for (var k = 0; k <= z; k++) level(k, r, k === 0 || k === z);
     tiles.forEach(function (im, key) { if (tiles.size > 160 && key[0] !== '0') tiles.delete(key); });
     if (!route) return;
     pen.setTransform(r, 0, 0, r, 0, 0);
@@ -295,6 +322,9 @@
   $('zoomIn').addEventListener('click', function () { middle(1.7); });
   $('zoomOut').addEventListener('click', function () { middle(1 / 1.7); });
   $('mapClose').addEventListener('click', function () { mv.close(); });
+  $('satMap').addEventListener('click', function () {   // the label says what a click switches to
+    sat = !sat; this.textContent = sat ? 'Map' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = !sat; redraw();
+  });
   mv.addEventListener('keydown', function (e) {
     var k = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
     if (k) { e.preventDefault(); x += k[0]; y += k[1]; place(); }

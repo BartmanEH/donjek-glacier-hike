@@ -49,4 +49,10 @@ Anyone can read the places; saving needs the edit code (Script Properties, `EDIT
 If the sheet can't be reached the page uses the published places in `img/route.json`.
 After changing Code.gs: paste it in the sheet's editor, then Deploy > Manage deployments > edit > New version (the address stays the same).
 
+v1.9: Satellite button on the zoomable map (− Satellite Close +): Esri World Imagery tiles (`esri()` in `site.js`, levels 9 to 17) instead of the
+topo tiles, with Esri's required credit ("Powered by Esri" and the sources, from the service's copyrightText) shown only on satellite. The key
+(`ESRI` in `site.js`) is from Bart's free ArcGIS Location Platform account (BartmanEH): a "private application" key, so Esri can't limit it to this
+site; it may only read basemaps and the account has no billing, so a copied key can at worst use up the month's free tiles. **It expires about
+2027-12-20**: make a new key before then and replace `ESRI`.
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`
