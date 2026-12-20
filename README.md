@@ -75,5 +75,7 @@ dragging up tilts it up toward the mountains, down tilts back down (`lift`, up t
 camera back to the free view. Before, + / − were disabled and drags did nothing while flying.
 v1.16: a tap on the red trail in the 3D view jumps the dot there (`jumpOrOpen()` in `site.js`, using `trailAt()`), flying or not, like a tap on the
 elevation profile; where the trail passes a spot twice, the pass nearer the dot wins. A tap on a photo still opens it.
+v1.17: "Edit place" button in the big photo view (photos with a place, not in edit mode): reloads as `?edit&photo=N&view=3d|map`, opens the
+view the photo came from and picks the photo, so only its new spot on the trail is left to tap. Typing `?edit` still works too.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

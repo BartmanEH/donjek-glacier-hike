@@ -17,6 +17,10 @@
     $('capText').textContent = a.dataset.text;
     $('count').textContent = set.length > 1 ? (at + 1) + ' of ' + set.length : '';
     $('prev').disabled = $('next').disabled = set.length < 2;
+    // v1.17: "Edit place" for a photo with a place on the maps, unless edit mode is already on; without it the row is the usual three.
+    var num = (a.getAttribute('href').match(/^img\/photos\/(\d+)\.jpg$/) || [])[1];
+    $('editPlace').hidden = EDIT || !num; $('editPlace').dataset.num = num || '';
+    $('editPlace').parentNode.classList.toggle('four', !$('editPlace').hidden);
   }
   function wire(list, grouped) {
     list.forEach(function (a, i) {
@@ -38,6 +42,11 @@
   });
   $('prev').addEventListener('click', function () { show(at - 1); });
   $('next').addEventListener('click', function () { show(at + 1); });
+  // BEFORE v1.17: edit mode only by typing ?edit in the address. WHY: Bart, 2026-12-20: "i'll never remember the ?edit thing", "edit button
+  // in the big view". NOW: this button reloads in edit mode, opens the view the photo was opened from (3D or the map) and picks the photo.
+  $('editPlace').addEventListener('click', function () {
+    location.href = '?edit&photo=' + this.dataset.num + '&view=' + (v3.open ? '3d' : 'map');
+  });
   $('close').addEventListener('click', function () { viewer.close(); });
   viewer.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft') show(at - 1);
@@ -643,7 +652,14 @@
     $('flyrow').hidden = true;      // room for the edit buttons on phones
     buttons();
   }
-  function startEdit() { if (EDIT) { if (who) { if (!log.length) hello(); else say(''); } else { say(''); ask(); } } }
+  function startEdit() {
+    if (!EDIT) return;
+    if (who) { if (!log.length) hello(); else say(''); } else { say(''); ask(); }
+    if (wanted && route) {        // v1.17: the photo the viewer's "Edit place" asked for
+      var p = route.photos.find(function (q) { return q.photo === 'img/photos/' + wanted + '.jpg'; });
+      wanted = null; if (p) pick(p, true);
+    }
+  }
   function scrub(e) { picked = null; var b = prof.getBoundingClientRect(); if (scene3) scene3.seek((e.clientX - b.left) / b.width); }
   prof.addEventListener('pointerdown', function (e) { prof.setPointerCapture(e.pointerId); scrub(e); });
   prof.addEventListener('pointermove', function (e) { if (prof.hasPointerCapture(e.pointerId)) scrub(e); });
@@ -675,4 +691,13 @@
   v3.addEventListener('close', function () { if (scene3) scene3.pause(); });
   $('in3d').addEventListener('click', function () { if (scene3) scene3.zoom(0.7); });
   $('out3d').addEventListener('click', function () { if (scene3) scene3.zoom(1 / 0.7); });
+  // v1.17: after the viewer's "Edit place" (?edit&photo=N&view=3d|map): open that view; startEdit() then picks the photo.
+  var wanted = EDIT && (location.search.match(/[?&]photo=(\d+)/) || [])[1];
+  if (wanted) {
+    if (/[?&]view=3d\b/.test(location.search)) $('open3d').click();
+    else {
+      var bm = document.querySelector('.bigmap'), r = bm.getBoundingClientRect();
+      bm.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    }
+  }
 }());
