@@ -1,0 +1,14 @@
+# Donjek Glacier hike
+
+One-page static site about the 2003 hike in Kluane National Park, Yukon. Moved from Wix
+(`bstassen.wixsite.com/donjek-glacier-hike`, 2014, still up), December 2026. GitHub Pages, served from `main`:
+https://bartmaneh.github.io/donjek-glacier-hike/ (linked from both innoengserv.com menus).
+
+- `index.html`: all content. A gallery photo is one `<a class="shot">` line: full photo, title, text, thumbnail (480 x 320).
+- `style.css`, `site.js`: look, photo viewer, footer year. No build step, no dependencies; fonts (Anton, Basic) come from Google Fonts.
+- `img/photos`, `img/thumbs`: the 42 gallery pictures in the Wix order. 41 and 42 are the panoramas (full versions: `img/panorama-*.jpg`).
+
+Changed from the Wix site: five pages became one; the contact form became the four profile links (Pages can't receive
+forms); the panoramas' white stitching edges are black; three caption typos fixed. Bump `#version` in the footer with each change.
+
+Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

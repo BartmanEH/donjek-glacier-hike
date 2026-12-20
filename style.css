@@ -1,0 +1,89 @@
+/* Donjek Glacier hike. Look carried over from the 2014 Wix site: black panels, yellow Anton headings, satellite backdrop. */
+:root { --yellow: #ffef4f; --text: #f2f2f2; --grey: #9ca3af; --line: #404040; --gap: 16px; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; background: #0b0b0a; }
+body { margin: 0; color: var(--text); font: 17px/1.5 Basic, -apple-system, system-ui, sans-serif; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: url(img/background.jpg) center / cover; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--yellow); }
+:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+p { margin: 0 0 12px; }
+h2, blockquote { font-family: Anton, Impact, sans-serif; font-weight: 400; color: var(--yellow); }
+h2 { font-size: 30px; line-height: 1.2; margin: 0 0 16px; }
+h3 { font-size: 21px; font-weight: 400; line-height: 1.3; color: var(--yellow); margin: 16px 0 2px; }
+.small { font-size: 14px; color: var(--grey); }
+
+.top { position: sticky; top: 0; z-index: 5; background: #000; }
+.bar, .wrap { max-width: 1100px; margin: 0 auto; padding: 0 var(--gap); }
+.bar { display: flex; align-items: center; gap: 20px; height: 68px; }
+.brand { color: #fff; text-decoration: none; margin-right: auto; line-height: 1.2; white-space: nowrap; }
+.brand span { display: block; }
+.name { font-size: 25px; }
+.tag { font-size: 14px; }
+nav { display: flex; gap: 24px; }
+nav a { color: #fff; text-decoration: none; text-transform: uppercase; font-size: 15px; }
+nav a:hover { color: var(--yellow); }
+.ies img { height: 40px; width: auto; filter: invert(90%); }
+
+.hero { min-height: calc(100vh - 68px); min-height: calc(100svh - 68px); background: url(img/hero.jpg) 50% 75% / cover; }
+blockquote { max-width: 1100px; margin: 0 auto; padding: 32px var(--gap); }
+blockquote p { font-size: clamp(44px, 10vw, 112px); line-height: 1.15; margin: 0 0 20px; text-shadow: 0 2px 10px rgba(0,0,0,.65); }
+blockquote footer { display: inline-block; background: #000; color: #fff; font: 17px/1.5 Basic, system-ui, sans-serif; padding: 6px 14px; }
+
+.wrap { padding-top: var(--gap); }
+.panel { background: #000; padding: 20px; margin-bottom: var(--gap); }
+#contact .panel { margin-bottom: 32px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.split.even { margin-top: 20px; align-items: center; }
+figure { margin: 0; }
+figure img, .split > img { width: 100%; }
+figcaption { font-size: 14px; color: var(--grey); margin-top: 6px; }
+dl { margin: 8px 0 0; }
+dl div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 5px 0; }
+dd { margin: 0; white-space: nowrap; }
+ol { margin: 8px 0 0; padding-left: 24px; }
+li { margin-bottom: 4px; }
+.unesco { display: flex; gap: 24px; align-items: center; }
+.unesco p { margin: 0; }
+.badges { display: flex; gap: 12px; flex: none; }
+.badges img { height: 170px; width: auto; background: #fff; }
+
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.shot img { width: 100%; transition: opacity .2s; }
+.shot:hover img { opacity: .75; }
+.pano { overflow-x: auto; margin-bottom: 8px; }
+.pano img { max-width: none; width: auto; height: min(60vh, 420px); }
+
+.talk { background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url(img/chert-creek.jpg) center / cover; min-height: 320px; }
+.links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.links a { background: var(--yellow); color: #000; text-align: center; text-decoration: none; padding: 10px 4px; }
+
+/* Bart's footer standard: notice stays on screen, version just below the edge until the end of the page. */
+.footer { position: sticky; bottom: -22px; z-index: 3; height: 61px; display: flex; flex-direction: column; align-items: center; font: 14px/1.5 -apple-system, system-ui, sans-serif; color: var(--grey); white-space: nowrap; background: #000; border-top: 1px solid var(--line); }
+.note { height: 38px; display: flex; align-items: center; }
+.footer img { height: 30px; margin: 0 4px; transition: transform .5s ease-in-out; }
+.footer img:hover { transform: scale(1.5); }
+#version { height: 22px; font-size: 12px; line-height: 1; color: #888; }
+
+#viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 12px; border: 0; background: #000; color: var(--text); }
+#viewer[open] { display: flex; flex-direction: column; gap: 10px; }
+#viewer::backdrop { background: #000; }
+#big { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.cap { text-align: center; max-width: 800px; margin: 0 auto; }
+.cap strong { display: block; color: var(--yellow); font-weight: 400; font-size: 20px; }
+#count { display: block; font-size: 14px; color: var(--grey); }
+.ctl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; }
+.ctl button { height: 44px; background: #000; color: var(--yellow); border: 1px solid var(--yellow); font: 17px Basic, system-ui, sans-serif; cursor: pointer; }
+
+@media (max-width: 760px) {
+  html { scroll-padding-top: 108px; }
+  .bar { flex-wrap: wrap; height: 100px; gap: 0; align-content: center; }
+  nav { order: 3; width: 100%; justify-content: space-between; margin-top: 8px; }
+  .hero { min-height: calc(100vh - 100px); min-height: calc(100svh - 100px); background-position: 47% 75%; }
+  .split { grid-template-columns: 1fr; }
+  .unesco { flex-direction: column; }
+  .grid { grid-template-columns: repeat(3, 1fr); }
+  .links { grid-template-columns: 1fr 1fr; }
+  .pano img { height: 300px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
