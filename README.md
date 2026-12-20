@@ -37,11 +37,16 @@ v1.6:
   It stops 3 seconds at every camp and carries on by itself.
 - Photo flags in the 3D view: places in `tools/photos.json`, from the long stops in the raw GPS log (local time = UTC - 7) matched to
   the trip diary; entries marked "guess" are placed by the story. Move one by changing its `at`, then run `tools/make_topo.py`.
-- Moving photos: open the page with `?edit`, then "View in 3D". Tap a photo, tap its place on the trail, "Send changes" gives a list
-  (file, day, latitude, longitude). Moves stay on that device; to make them permanent put them in `tools/photos.json` (`day`, `at`,
-  and remove `camp` if it has one), run `tools/make_topo.py`, publish.
+- Moving photos: see "Photo places" under v1.8.
 
 v1.7: camp photos stand on the camp flags in the 3D view (close by: photo with the tent sign on its top edge).
 The zoomable map shows the photos at the same places (`photos()` in `site.js`): camera icons, opening up to thumbnails as you zoom in.
+
+v1.8: photo places, edited live. Open the page with `?edit`: in either map tap a photo, then tap its place on the trail. Undo, Redo and
+History are per photo (with none picked: the last move of all). Saved in the Google Sheet "Donjek Glacier hike photo locations" by its script
+`tools/apps-script/Code.gs` (web app, run as Bart, access "Anyone"; its address is `PLACES` in `site.js`). The log is one row per move.
+Anyone can read the places; saving needs the edit code (Script Properties, `EDIT_CODE`, never in this repository).
+If the sheet can't be reached the page uses the published places in `img/route.json`.
+After changing Code.gs: paste it in the sheet's editor, then Deploy > Manage deployments > edit > New version (the address stays the same).
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

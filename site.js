@@ -65,6 +65,8 @@
   });
   label();
 
+  // The web app of the Google Sheet with the photo places (see README).
+  var PLACES = 'https://script.google.com/macros/s/AKfycbymlRl6uUSKLxPFC1qbVHKIoFWXJNK4F4KTd4MB-1XyF5w-0McGQ5oSTbcgZ_9mOY28pQ/exec';
   var EDIT = /[?&]edit\b/.test(location.search), routeFile = null;
   function getRoute() {
     if (!routeFile) routeFile = fetch('img/route.json').then(function (a) { if (!a.ok) throw new Error(a.status); return a.json(); }).then(function (d) {
@@ -72,7 +74,8 @@
         p.shot = document.querySelector('.shot[href="' + p.photo + '"]');
         p.thumb = p.shot.querySelector('img').src; p.title = p.shot.dataset.title;
       });
-      if (EDIT) loadMoves(d.photos);
+      route = d;
+      livePlaces();
       return d;
     });
     routeFile.catch(function () { routeFile = null; });
@@ -142,13 +145,34 @@
   // Photos on the map, at the same places as in the 3D view. Zoomed out: camera icons. Zoomed in: each photo takes the first free
   // spot around its place, so more of them open up the closer you get. Places that fall together share one icon.
   var thumbs = new Map(), hits = [], SPOTS = [[0, -48], [64, -34], [-64, -34], [64, 36], [-64, 36], [0, 48], [0, -108], [92, 0], [-92, 0]];
-  function onTrail(p) {      // the nearest point of the track, worked out once per place
-    if (p.from !== p.at) {
-      var best = Infinity;
-      p.from = p.at;
-      route.track.forEach(function (seg) { seg.forEach(function (q) { var d = Math.hypot(q[0] - p.at[0], q[1] - p.at[1]); if (d < best) { best = d; p.spot = q; } }); });
-    }
+  // The track in walking order with the day (a camp ends it), so a photo stays on its own day where the way out and back share a valley.
+  var walked = null;
+  function walk() {
+    if (walked && walked.of === route) return walked.list;
+    var t = route.track, list = [].concat(t[3], t[2], t[0], t[1]).map(function (q) { return { at: q, day: 0 }; }), from = 0;
+    route.camps.forEach(function (c, n) {
+      var best = Infinity, k = from;
+      for (var i = from; i < list.length; i++) { var d = Math.hypot(list[i].at[0] - c[0], list[i].at[1] - c[1]); if (d < best) { best = d; k = i; } }
+      for (i = from; i <= k; i++) list[i].day = n + 1;
+      from = k + 1;
+    });
+    for (var i = from; i < list.length; i++) list[i].day = 9;
+    walked = { of: route, list: list };
+    return list;
+  }
+  function nearest(at, day) {
+    var best = Infinity, pick = null;
+    walk().forEach(function (q) { if (day && q.day !== day) return; var d = Math.hypot(q.at[0] - at[0], q.at[1] - at[1]); if (d < best) { best = d; pick = q; } });
+    return pick && { at: pick.at, day: pick.day, off: best };
+  }
+  function onTrail(p) {      // worked out once per place
+    if (p.from !== p.at) { p.from = p.at; p.spot = nearest(p.at, p.day).at; }
     return p.spot;
+  }
+  function trailNear(a, b, reach) {      // edit mode: where a tap lands; the photo's own day wins where two days lie side by side
+    var any = nearest([a, b]), own = nearest([a, b], picked.day);
+    if (any.off > reach) return null;
+    return own && own.off < any.off + reach / 2 ? own : any;
   }
   function photos() {
     var busy = [], clash = function (a) { return busy.some(function (b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }); };
@@ -181,11 +205,11 @@
     hits.forEach(function (k) {
       var q = k.box, a = (q[0] + q[2]) / 2, b = (q[1] + q[3]) / 2;
       if (k.im) {
-        pen.fillStyle = '#fff'; pen.fillRect(q[0], q[1], 78, 54);
+        pen.fillStyle = k.photo === picked ? '#ffef4f' : '#fff'; pen.fillRect(q[0] - (k.photo === picked ? 2 : 0), q[1] - (k.photo === picked ? 2 : 0), k.photo === picked ? 82 : 78, k.photo === picked ? 58 : 54);
         if (k.im.complete && k.im.naturalWidth) pen.drawImage(k.im, q[0] + 2, q[1] + 2, 74, 50);
         return;
       }
-      pen.fillStyle = '#fff'; pen.strokeStyle = '#000'; pen.lineWidth = 1.5;
+      pen.fillStyle = k.photo === picked ? '#ffef4f' : '#fff'; pen.strokeStyle = '#000'; pen.lineWidth = 1.5;
       pen.beginPath(); pen.roundRect(a - 9, b - 5, 18, 12, 2.5); pen.rect(a - 4, b - 8, 8, 3); pen.stroke(); pen.fill();
       pen.fillStyle = '#000'; pen.beginPath(); pen.arc(a, b + 1, 3.2, 0, 7); pen.fill();
     });
@@ -201,8 +225,10 @@
   var press = null;
   stage.addEventListener('pointerdown', function (e) { press = e.isPrimary ? [e.clientX, e.clientY] : null; });
   stage.addEventListener('click', function (e) {
-    var p = press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6 && photoAt(e);
-    if (p) p.shot.click();
+    if (!press || Math.hypot(e.clientX - press[0], e.clientY - press[1]) >= 6) return;
+    var p = photoAt(e), b = stage.getBoundingClientRect();
+    if (EDIT) editTap(p, function () { return trailNear((e.clientX - b.left - x) / s, (e.clientY - b.top - y) / s, 24 / s); });
+    else if (p) p.shot.click();
   });
   stage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && !e.buttons) stage.style.cursor = photoAt(e) ? 'pointer' : ''; });
   function place() {
@@ -229,7 +255,7 @@
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     var r = this.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-    getRoute().then(function (d) { route = d; redraw(); }, function () { /* the map still works without the track */ });
+    getRoute().then(function (d) { route = d; redraw(); startEdit(); }, function () { /* the map still works without the track */ });
     mv.showModal();
     s = fit = 0; pts.clear();
     refit();
@@ -262,6 +288,7 @@
   });
   ['pointerup', 'pointercancel'].forEach(function (t) { stage.addEventListener(t, function (e) { pts.delete(e.pointerId); }); });
   stage.addEventListener('dblclick', function (e) {
+    if (EDIT && picked) return;
     var b = stage.getBoundingClientRect();
     zoom(2.5, e.clientX - b.left, e.clientY - b.top);
   });
@@ -281,14 +308,15 @@
     v3.showModal();
     if (scene3) { scene3.resume(); return; }
     $('cap3d').textContent = 'Loading the mountains…';
-    Promise.all([import('./view3d.js'), getRoute()]).then(function (a) { 
+    Promise.all([import('./view3d.js'), getRoute()]).then(function (a) {
+      route = a[1];
       return a[0].create($('stage3d'), a[1], sign, a[1].photos);
     }).then(function (v) {
       scene3 = v;
       $('cap3d').textContent = hint3;
       if (v3.open) v.resume();
       v.onFlight(onFlight, onPhoto);
-      if (EDIT) { $('editbar').hidden = false; say(''); }
+      startEdit();
     }).catch(function () { $('cap3d').textContent = 'The 3D view could not start in this browser.'; });
   });
 
@@ -359,59 +387,185 @@
     photo.shot.click();
   }
   viewer.addEventListener('close', function () { if (resume && v3.open && scene3 && !flight.flying) scene3.toggle(); resume = false; });
-  card.addEventListener('click', function () { if (shown) open(shown.photo); else if (picked) open(picked); });
+  card.addEventListener('click', function () { if (shown) open(shown.photo); });
   var down = null;
   function spot(e) { var b = $('stage3d').getBoundingClientRect(); return scene3 && scene3.hit(e.clientX - b.left, e.clientY - b.top); }
   $('stage3d').addEventListener('pointerdown', function (e) { down = e.target === card || card.contains(e.target) ? null : [e.clientX, e.clientY]; }, true);
   $('stage3d').addEventListener('click', function (e) {
-    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (EDIT) editTap(e); else open(spot(e)); }
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (EDIT) { var b = $('stage3d').getBoundingClientRect(); editTap(spot(e), function () { return scene3.trailAt(e.clientX - b.left, e.clientY - b.top); }); } else open(spot(e)); }
     down = null;
   });
   $('stage3d').addEventListener('pointermove', function (e) {
     if (e.pointerType === 'mouse' && !e.buttons) $('stage3d').style.cursor = !card.contains(e.target) && spot(e) ? 'pointer' : '';
   });
 
-  // Edit mode, only with ?edit in the address: tap a photo flag, then tap its right place on the trail. The moves are kept on this
-  // device; "Send changes" gives the list, which goes into tools/photos.json by hand (see README).
-  var picked = null, all = [], moves = {};
-  function say(t) { $('cap3d').textContent = t || 'Tap a photo, then tap its right place on the trail. ' + Object.keys(moves).length + ' moved.'; }
-  function saveMoves() { try { localStorage.setItem('photoMoves', JSON.stringify(moves)); } catch (e) { /* private mode: kept until the page closes */ } }
-  function loadMoves(list) {
-    all = list;
-    try { moves = JSON.parse(localStorage.getItem('photoMoves')) || {}; } catch (e) { moves = {}; }
-    list.forEach(function (p) { var m = moves[p.photo]; if (m) { p.at = m.at; p.day = m.day; delete p.camp; } });
+  // Edit mode, only with ?edit in the address, in both maps: tap a photo, then tap its right place on the trail. Every move is
+  // a row in a Google Sheet (tools/apps-script/Code.gs), which gives undo, redo and the history.
+  // v1.8 BEFORE: moves stayed on the device and were sent to Bart as a list. WHY: he wanted them live. NOW: saved at once, for everybody.
+  var picked = null, who = null, log = [], places = {}, waiting = 0, line = Promise.resolve(), bars = [];
+  try { who = JSON.parse(localStorage.getItem('editWho')); } catch (e) { /* asks again */ }
+  function say(t) { $('cap3d').textContent = $('capmap').textContent = t || 'Tap a photo, then tap its right place on the trail'; }
+  function toPx(lat, lon) {
+    var k = 6378137;
+    return [(lon * Math.PI / 180 * k + 15546880) / 55660 * W, (8721044 - k * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))) / 64848 * H];
+  }
+  function toLatLon(at) {
+    var k = 6378137, my = 8721044 - at[1] / H * 64848;
+    return { lat: +((2 * Math.atan(Math.exp(my / k)) - Math.PI / 2) * 180 / Math.PI).toFixed(5), lon: +((-15546880 + at[0] / W * 55660) / k * 180 / Math.PI).toFixed(5) };
+  }
+  // Puts every photo at its place in the sheet, or at its published place when the sheet has none.
+  function applyPlaces(now) {
+    var same = JSON.stringify(now) === JSON.stringify(places) && !waiting;
+    places = now;
+    if (same || !route) return;
+    route.photos.forEach(function (p) {
+      var m = now[p.photo];
+      if (!p.home) p.home = { at: p.at, day: p.day, camp: p.camp };
+      if (m) { p.at = toPx(m.lat, m.lon); p.day = m.day; delete p.camp; } else setPlace(p, p.home);
+    });
+    refreshMaps();
+  }
+  function setPlace(p, to) { p.at = to.at; p.day = to.day; if (to.camp) p.camp = to.camp; else delete p.camp; }
+  function refreshMaps() { if (scene3) { scene3.refresh(); drawProfile(); } if (mv.open) redraw(); buttons(); }
+  function livePlaces() {
+    if (PLACES) fetch(PLACES).then(function (a) { return a.json(); }).then(function (d) { if (d.ok && !waiting) applyPlaces(d.places); }).catch(function () { /* the published places stay */ });
+  }
+  // One request at a time, so moves land in the order they were made.
+  function send(q) {
+    waiting++;
+    var job = line.then(function () {
+      return fetch(PLACES, { method: 'POST', body: JSON.stringify(Object.assign({ name: who.name, code: who.code }, q)) }).then(function (a) { return a.json(); });
+    });
+    line = job.catch(function () { /* the next one still goes */ });
+    return job.then(function (d) {
+      waiting--;
+      if (d.log) log = d.log;
+      if (d.places && !waiting) { places = null; applyPlaces(d.places); }
+      if (d.error === 'wrong code') { who = null; ask('That code is not right. Try again.'); }
+      if (!d.ok) throw new Error(d.error);
+      return d;
+    }, function (e) { waiting--; throw new Error('no connection'); });
+  }
+  function save(q, done) {
+    if (!who) { ask(); return; }
+    say('Saving…');
+    send(q).then(function () { if (!waiting) say(done); }, function (e) {
+      if (!waiting) { var back = places || {}; places = null; applyPlaces(back); }
+      say('Not saved: ' + e.message);
+    });
+    buttons();
+  }
+  function ask(note) {
+    if (note) $('whoNote').textContent = note;
+    $('whoName').value = who ? who.name : $('whoName').value;
+    if (!$('who').open) $('who').showModal();
+  }
+  $('who').querySelector('form').addEventListener('submit', function () {
+    who = { name: $('whoName').value.trim(), code: $('whoCode').value.trim() };
+    try { localStorage.setItem('editWho', JSON.stringify(who)); } catch (e) { /* asks again next time */ }
+    hello();
+  });
+  $('whoNo').addEventListener('click', function () { $('who').close(); say('Looking only: press Undo, Redo or tap the trail to enter the code'); });
+  function hello() {
+    say('Connecting…');
+    send({ action: 'hello' }).then(function () { say(''); }, function (e) { say('Not connected: ' + e.message); });
+  }
+  function km(to) { return to.km ? ', ' + to.km.toFixed(1) + ' km' : ''; }
+  function move(to) {
+    if (!who) { ask(); return; }
+    var ll = toLatLon(to.at);
+    setPlace(picked, { at: to.at, day: to.day });
+    refreshMaps();
+    save({ action: 'move', photo: picked.photo, title: picked.title, day: to.day, lat: ll.lat, lon: ll.lon }, 'Saved: day ' + to.day + km(to) + '. Tap again to adjust, or pick another photo.');
+  }
+  function mine(p) { return log.filter(function (r) { return r.photo === p.photo; }); }
+  function undoable() {      // the picked photo's last move; with none picked, the last move of all
+    var list = (picked ? mine(picked) : log).filter(function (r) { return !r.undone; });
+    return list[list.length - 1];
+  }
+  function redoable() {
+    if (!picked) return null;
+    var list = mine(picked), k = -1;
+    list.forEach(function (r, i) { if (!r.undone) k = i; });
+    return list[k + 1];
+  }
+  function buttons() {
+    bars.forEach(function (b) { b.undo.disabled = !!waiting || !undoable(); b.redo.disabled = !!waiting || !redoable(); });
   }
   function pick(photo, go) {
     picked = photo; queue = [];
-    if (scene3 && flight.flying) scene3.toggle();
-    if (go) scene3.goTo(photo);
-    put({ photo: photo, camp: photo.camp });
-    say('Photo ' + (all.indexOf(photo) + 1) + ' of ' + all.length + ': now tap its right place on the trail');
+    if (scene3 && v3.open) {
+      if (flight.flying) scene3.toggle();
+      if (go) scene3.goTo(photo);
+      put({ photo: photo, camp: photo.camp });
+    } else if (mv.open) {
+      var c = photo.camp ? route.camps[photo.camp - 1] : onTrail(photo);
+      if (go) { if (s < 0.5) s = 0.5; x = stage.clientWidth / 2 - c[0] * s; y = stage.clientHeight / 2 - c[1] * s; }
+      place();
+    }
+    buttons();
+    say((/(\d+)\.jpg$/.test(photo.photo) ? 'Photo ' + Number(RegExp.$1) : 'Panorama') + ', ' + photo.title + ': tap its right place on the trail');
   }
-  function editTap(e) {
-    var b = $('stage3d').getBoundingClientRect(), hit = spot(e);
+  function editTap(hit, find) {
     if (hit && hit !== picked) { pick(hit); return; }
     if (!picked) return;
-    var to = scene3.trailAt(e.clientX - b.left, e.clientY - b.top);
-    if (!to) { say('That spot is not on the trail. Tap closer to the red line.'); return; }
-    picked.at = to.at; picked.day = to.day; delete picked.camp;
-    moves[picked.photo] = { at: to.at, day: to.day };
-    saveMoves(); scene3.refresh(); drawProfile();
-    say('Moved to day ' + to.day + ', ' + to.km.toFixed(1) + ' km. Tap again to adjust, or pick another photo.');
+    var to = find();
+    if (to) move(to); else say('That spot is not on the trail. Tap closer to the red line.');
   }
-  function step(d) { var i = all.indexOf(picked); pick(all[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + all.length) % all.length], true); }
-  $('editPrev').addEventListener('click', function () { if (scene3) step(-1); });
-  $('editNext').addEventListener('click', function () { if (scene3) step(1); });
-  $('editSend').addEventListener('click', function () {
-    var lines = all.filter(function (p) { return moves[p.photo]; }).map(function (p) {
-      var mx = -15546880 + p.at[0] / W * 55660, my = 8721044 - p.at[1] / H * 64848, k = 6378137;      // map pixels back to latitude and longitude
-      return p.photo + ' | day ' + p.day + ' | ' + ((2 * Math.atan(Math.exp(my / k)) - Math.PI / 2) * 180 / Math.PI).toFixed(5) + ', ' + (mx / k * 180 / Math.PI).toFixed(5) + ' | ' + p.title;
+  function step(d) {
+    if (!route) return;
+    var all = route.photos, i = all.indexOf(picked);
+    pick(all[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + all.length) % all.length], true);
+  }
+  function undo(which) {
+    if (!who) { ask(); return; }
+    var r = which === 'undo' ? undoable() : redoable();
+    if (!r) return;
+    var p = route.photos.find(function (q) { return q.photo === r.photo; });
+    if (p !== picked) pick(p, true);
+    save({ action: which, photo: r.photo }, (which === 'undo' ? 'Undone: ' : 'Redone: ') + p.title);
+  }
+  function history() {
+    if (!who) { ask(); return; }
+    var list = (picked ? mine(picked) : log).slice().reverse(), box = $('histList');
+    $('histTitle').textContent = picked ? picked.title : 'All moves';
+    $('histHome').hidden = !picked;
+    box.textContent = list.length ? '' : 'No moves yet.';
+    list.forEach(function (r) {
+      var b = document.createElement('button'), small = document.createElement('small'), p = route.photos.find(function (q) { return q.photo === r.photo; });
+      b.type = 'button';
+      b.textContent = (picked || !p ? '' : p.title + ': ') + (r.lat ? 'day ' + r.day + ', ' + r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) : 'original place');
+      small.textContent = new Date(r.time).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) + ', ' + r.who + (r.undone ? ' (undone by ' + r.undone + ')' : '') + (picked ? '. Tap to put it back here' : '');
+      b.append(small);
+      b.addEventListener('click', function () {
+        $('hist').close();
+        if (!picked) { if (p) pick(p, true); return; }
+        if (r.lat) move({ at: toPx(r.lat, r.lon), day: r.day }); else original();
+      });
+      box.append(b);
     });
-    if (!lines.length) { say('Nothing moved yet.'); return; }
-    var text = 'Donjek photo places\n' + lines.join('\n');
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({ text: text }).catch(function () { /* closed the share sheet */ }); return; }
-    navigator.clipboard.writeText(text).then(function () { say('Copied: paste it in a message to Bart.'); }, function () { window.prompt('Copy this and send it to Bart:', text); });
-  });
+    $('hist').showModal();
+  }
+  function original() { save({ action: 'move', photo: picked.photo, title: picked.title, lat: null }, 'Back at its original place'); }
+  $('histHome').addEventListener('click', function () { $('hist').close(); original(); });
+  $('histNo').addEventListener('click', function () { $('hist').close(); });
+  if (EDIT) {
+    [mv, v3].forEach(function (dialog) {
+      var bar = document.createElement('div'), made = {};
+      bar.className = 'ctl five';
+      [['prev', '\u2190', 'Previous photo', function () { step(-1); }], ['undo', 'Undo', '', function () { undo('undo'); }], ['redo', 'Redo', '', function () { undo('redo'); }],
+        ['history', 'History', '', history], ['next', '\u2192', 'Next photo', function () { step(1); }]].forEach(function (d) {
+        var b = made[d[0]] = document.createElement('button');
+        b.type = 'button'; b.textContent = d[1]; if (d[2]) b.setAttribute('aria-label', d[2]);
+        b.addEventListener('click', d[3]); bar.append(b);
+      });
+      dialog.querySelector('.cap').after(bar);
+      bars.push(made);
+    });
+    $('flyrow').hidden = true;      // room for the edit buttons on phones
+    buttons();
+  }
+  function startEdit() { if (EDIT) { if (who) { if (!log.length) hello(); else say(''); } else { say(''); ask(); } } }
   function scrub(e) { picked = null; var b = prof.getBoundingClientRect(); if (scene3) scene3.seek((e.clientX - b.left) / b.width); }
   prof.addEventListener('pointerdown', function (e) { prof.setPointerCapture(e.pointerId); scrub(e); });
   prof.addEventListener('pointermove', function (e) { if (prof.hasPointerCapture(e.pointerId)) scrub(e); });

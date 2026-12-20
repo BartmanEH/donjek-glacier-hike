@@ -195,20 +195,33 @@
   </section>
 </main>
 
-<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.7</span></div>
+<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.8</span></div>
 
 <dialog id="mapview" aria-label="Detailed route map">
   <div id="stage"><canvas id="trail" role="img" aria-label="Detailed topographic map of our route"></canvas></div>
-  <div class="cap"><span>Scroll or pinch to zoom, drag to move, click a photo to open it</span></div>
+  <div class="cap"><span id="capmap">Scroll or pinch to zoom, drag to move, click a photo to open it</span></div>
   <div class="ctl"><button type="button" id="zoomOut" aria-label="Zoom out">&minus;</button><button type="button" id="mapClose">Close</button><button type="button" id="zoomIn" aria-label="Zoom in">+</button></div>
 </dialog>
 <dialog id="view3d" aria-label="3D map of our route">
   <div id="stage3d"><button type="button" id="card3d" hidden><img alt=""><span></span></button></div>
   <div class="cap"><span id="cap3d">Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move</span></div>
-  <div class="ctl" id="editbar" hidden><button type="button" id="editPrev" aria-label="Previous photo">&#8592;</button><button type="button" id="editSend">Send changes</button><button type="button" id="editNext" aria-label="Next photo">&#8594;</button></div>
   <canvas id="profile" role="slider" tabindex="0" aria-label="Position along the trail" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
-  <div class="ctl"><button type="button" id="slower">Slower</button><button type="button" id="fly" autofocus>Fly the trail</button><button type="button" id="faster">Faster</button></div>
+  <div class="ctl" id="flyrow"><button type="button" id="slower">Slower</button><button type="button" id="fly" autofocus>Fly the trail</button><button type="button" id="faster">Faster</button></div>
   <div class="ctl"><button type="button" id="out3d" aria-label="Zoom out">&minus;</button><button type="button" id="close3d">Close</button><button type="button" id="in3d" aria-label="Zoom in">+</button></div>
+</dialog>
+<dialog id="who" class="box" aria-labelledby="whoTitle">
+  <form method="dialog">
+    <h2 id="whoTitle">Edit photo places</h2>
+    <label>Your name<input id="whoName" autocomplete="name" maxlength="40" required></label>
+    <label>Edit code<input id="whoCode" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+    <p id="whoNote">Bart has the code. Your moves show up for everybody.</p>
+    <div class="ctl two"><button type="button" id="whoNo">Cancel</button><button type="submit">Start</button></div>
+  </form>
+</dialog>
+<dialog id="hist" class="box" aria-labelledby="histTitle">
+  <h2 id="histTitle">History</h2>
+  <div id="histList"></div>
+  <div class="ctl two"><button type="button" id="histHome">Original place</button><button type="button" id="histNo">Close</button></div>
 </dialog>
 <dialog id="viewer" aria-label="Photo viewer">
   <img id="big" alt="">
