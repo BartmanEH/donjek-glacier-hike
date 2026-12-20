@@ -459,10 +459,18 @@
   viewer.addEventListener('close', function () { if (resume && v3.open && scene3 && !flight.flying) scene3.toggle(); resume = false; });
   card.addEventListener('click', function () { if (shown) open(shown.photo); });
   var down = null;
+  // A tap on a photo opens it; on the red trail (v1.16) the dot jumps there, as a tap on the elevation profile does, flying or not.
+  // BEFORE v1.16: a tap on the trail did nothing. WHY: Bart, 2026-12-20: "clicking on the red line does nothing for me".
+  function jumpOrOpen(e) {
+    var p = spot(e), b = $('stage3d').getBoundingClientRect(), hit;
+    if (p) { open(p); return; }
+    hit = scene3 && scene3.trailAt(e.clientX - b.left, e.clientY - b.top);
+    if (hit) scene3.seek(hit.km / scene3.total);
+  }
   function spot(e) { var b = $('stage3d').getBoundingClientRect(); return scene3 && scene3.hit(e.clientX - b.left, e.clientY - b.top); }
   $('stage3d').addEventListener('pointerdown', function (e) { down = e.target === card || card.contains(e.target) ? null : [e.clientX, e.clientY]; }, true);
   $('stage3d').addEventListener('click', function (e) {
-    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (EDIT) { var b = $('stage3d').getBoundingClientRect(); editTap(spot(e), function () { return scene3.trailAt(e.clientX - b.left, e.clientY - b.top); }); } else open(spot(e)); }
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (EDIT) { var b = $('stage3d').getBoundingClientRect(); editTap(spot(e), function () { return scene3.trailAt(e.clientX - b.left, e.clientY - b.top); }); } else jumpOrOpen(e); }
     down = null;
   });
   $('stage3d').addEventListener('pointermove', function (e) {

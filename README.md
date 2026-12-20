@@ -73,5 +73,7 @@ v1.14: the dropdown draws its own yellow chevron, 7 px in from the right edge (t
 v1.15: zoom and tilt during the flight: + / − and the wheel move the chase camera nearer or further behind the dot (`back`, 0.4 to 4 times);
 dragging up tilts it up toward the mountains, down tilts back down (`lift`, up to about 45° up). Both stay for the next flight; pausing hands the
 camera back to the free view. Before, + / − were disabled and drags did nothing while flying.
+v1.16: a tap on the red trail in the 3D view jumps the dot there (`jumpOrOpen()` in `site.js`, using `trailAt()`), flying or not, like a tap on the
+elevation profile; where the trail passes a spot twice, the pass nearer the dot wins. A tap on a photo still opens it.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`
