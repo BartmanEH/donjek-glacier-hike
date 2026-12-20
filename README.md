@@ -24,4 +24,21 @@ v1.5: new route map from the Government of Canada digital topo map plus terrain 
 (`tools/make_topo.py`). `img/route.jpg` is on the page; a click opens `img/route-large.jpg` (4800 x 5592) in its own zoom and
 drag viewer (`#mapview`). The v1.4 map is kept for posterity as `img/route-2003.jpg`, linked under the new one.
 
+v1.6:
+- Titles under the gallery photos (two across on phones).
+- Dark/light switch in the header. Dark is always the default; only a choice of light is remembered (localStorage).
+- Camp signs are a tent and 1 to 8 (no leading zeros), also in the camp table.
+- Zoomable map: tiles in `img/topo/` (`tools/make_tiles.py`, levels 1200 to 9600 px wide) on a canvas in `site.js`, with the track and
+  signs drawn live from `img/route.json` (`tools/make_topo.py`), so they stay sharp. Replaces `img/route-large.jpg` (v1.5).
+- 3D view (`view3d.js`, loaded on the first click): the map over real terrain at true scale (`img/terrain/`, made by
+  `tools/make_terrain.py`; heights agree with the camp table within 20 m), library three.js r170 in `lib/` (imports made relative).
+- Fly-through in the 3D view: play, speed, and the elevation profile as a timeline. The first stretch from the
+  car comes from the raw log ("Scanned Maps/Kluane Route (Active Log).plt"), the fourth piece in `tools/track.json`. "Day" in the caption counts camps passed (8 camps, 9 days).
+  It stops 3 seconds at every camp and carries on by itself.
+- Photo flags in the 3D view: places in `tools/photos.json`, from the long stops in the raw GPS log (local time = UTC - 7) matched to
+  the trip diary; entries marked "guess" are placed by the story. Move one by changing its `at`, then run `tools/make_topo.py`.
+- Moving photos: open the page with `?edit`, then "View in 3D". Tap a photo, tap its place on the trail, "Send changes" gives a list
+  (file, day, latitude, longitude). Moves stay on that device; to make them permanent put them in `tools/photos.json` (`day`, `at`,
+  and remove `camp` if it has one), run `tools/make_topo.py`, publish.
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

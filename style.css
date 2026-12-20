@@ -1,5 +1,9 @@
 /* Donjek Glacier hike. Look carried over from the 2014 Wix site: black panels, yellow Anton headings, satellite backdrop. */
-:root { --yellow: #ffef4f; --text: #f2f2f2; --grey: #9ca3af; --line: #404040; --gap: 16px; }
+:root { color-scheme: dark; --panel: #000; --strong: #fff; --yellow: #ffef4f; --text: #f2f2f2; --grey: #9ca3af; --line: #404040; --gap: 16px; }
+/* v1.6 light mode: only when chosen with the header switch (remembered in localStorage); dark is always the default.
+   Parts lying on a photo, and the full-screen viewers, keep the dark colours in both. */
+:root[data-theme="light"] { color-scheme: light; --panel: #fff; --strong: #111; --yellow: #7d5f00; --text: #1c1c1c; --grey: #5b6270; --line: #d0d0d0; }
+:root .hero, :root .talk, :root dialog { color-scheme: dark; --panel: #000; --strong: #fff; --yellow: #ffef4f; --text: #f2f2f2; --grey: #9ca3af; --line: #404040; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; background: #0b0b0a; }
 body { margin: 0; color: var(--text); font: 17px/1.5 Basic, -apple-system, system-ui, sans-serif; }
@@ -13,17 +17,24 @@ h2 { font-size: 30px; line-height: 1.2; margin: 0 0 16px; }
 h3 { font-size: 21px; font-weight: 400; line-height: 1.3; color: var(--yellow); margin: 16px 0 2px; }
 .small { font-size: 14px; color: var(--grey); }
 
-.top { position: sticky; top: 0; z-index: 5; background: #000; }
+.top { position: sticky; top: 0; z-index: 5; background: var(--panel); }
 .bar, .wrap { max-width: 1100px; margin: 0 auto; padding: 0 var(--gap); }
 .bar { display: flex; align-items: center; gap: 20px; height: 68px; }
-.brand { color: #fff; text-decoration: none; margin-right: auto; line-height: 1.2; white-space: nowrap; }
+.brand { color: var(--strong); text-decoration: none; margin-right: auto; line-height: 1.2; white-space: nowrap; }
 .brand span { display: block; }
 .name { font-size: 25px; }
 .tag { font-size: 14px; }
 nav { display: flex; gap: 24px; }
-nav a { color: #fff; text-decoration: none; text-transform: uppercase; font-size: 15px; }
+nav a { color: var(--strong); text-decoration: none; text-transform: uppercase; font-size: 15px; }
 nav a:hover { color: var(--yellow); }
 .ies img { height: 40px; width: auto; filter: invert(90%); }
+[data-theme="light"] .ies img { filter: none; }
+nav { align-items: center; }
+#theme { width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--strong); cursor: pointer; position: relative; }
+#theme::after { content: ""; position: absolute; inset: -8px; }
+#theme:hover { color: var(--yellow); }
+#theme svg { display: block; width: 24px; height: 24px; fill: currentColor; }
+:root:not([data-theme="light"]) .moon, [data-theme="light"] .sun { display: none; }
 
 .hero { min-height: calc(100vh - 68px); min-height: calc(100svh - 68px); background: url(img/hero.jpg) 50% 75% / cover; }
 blockquote { max-width: 1100px; margin: 0 auto; padding: 32px var(--gap); }
@@ -31,7 +42,7 @@ blockquote p { font-size: clamp(44px, 10vw, 112px); line-height: 1.15; margin: 0
 blockquote footer { display: inline-block; background: #000; color: #fff; font: 17px/1.5 Basic, system-ui, sans-serif; padding: 6px 14px; }
 
 .wrap { padding-top: var(--gap); }
-.panel { background: #000; padding: 20px; margin-bottom: var(--gap); }
+.panel { background: var(--panel); padding: 20px; margin-bottom: var(--gap); }
 #contact .panel { margin-bottom: 32px; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
 .split.even { margin-top: 20px; align-items: center; }
@@ -59,7 +70,9 @@ li { margin-bottom: 4px; }
 .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
 .maps figcaption { text-align: center; }
 .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.shot img { width: 100%; transition: opacity .2s; }
+.shot { color: var(--text); text-decoration: none; }
+.shot span { display: block; margin: 4px 0 6px; font-size: 13px; line-height: 1.3; text-align: center; }
+.shot img { width: 100%; display: block; transition: opacity .2s; }
 .shot:hover img { opacity: .75; }
 .pano { overflow-x: auto; margin-bottom: 8px; }
 .pano img { max-width: none; width: auto; height: min(60vh, 420px); }
@@ -73,25 +86,38 @@ li { margin-bottom: 4px; }
 .links a:hover svg, .links a:focus-visible svg { fill: #000; }
 
 /* Bart's footer standard: notice stays on screen, version just below the edge until the end of the page. */
-.footer { position: sticky; bottom: -22px; z-index: 3; height: 61px; display: flex; flex-direction: column; align-items: center; font: 14px/1.5 -apple-system, system-ui, sans-serif; color: var(--grey); white-space: nowrap; background: #000; border-top: 1px solid var(--line); }
+.footer { position: sticky; bottom: -22px; z-index: 3; height: 61px; display: flex; flex-direction: column; align-items: center; font: 14px/1.5 -apple-system, system-ui, sans-serif; color: var(--grey); white-space: nowrap; background: var(--panel); border-top: 1px solid var(--line); }
 .note { height: 38px; display: flex; align-items: center; }
 .footer img { height: 30px; margin: 0 4px; transition: transform .5s ease-in-out; }
 .footer img:hover { transform: scale(1.5); }
 #version { height: 22px; font-size: 12px; line-height: 1; color: #888; }
 
-#viewer, #mapview { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 12px; border: 0; background: #000; color: var(--text); }
-#viewer[open], #mapview[open] { display: flex; flex-direction: column; gap: 10px; }
-#viewer::backdrop, #mapview::backdrop { background: #000; }
-/* the small map shows behind the big one while it loads */
-#stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
-#stage:active { cursor: grabbing; }
-#mapimg { position: absolute; left: 0; top: 0; width: 4800px; height: 5592px; max-width: none; transform-origin: 0 0; background: url(img/route.jpg) 0 0 / 100% 100%; }
+#viewer, #mapview, #view3d { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 12px; border: 0; background: #000; color: var(--text); }
+#viewer[open], #mapview[open], #view3d[open] { display: flex; flex-direction: column; gap: 10px; }
+#viewer::backdrop, #mapview::backdrop, #view3d::backdrop { background: #000; }
+#stage, #stage3d { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#stage:active, #stage3d:active { cursor: grabbing; }
+#trail, #stage3d canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
 #big { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 .cap { text-align: center; max-width: 800px; margin: 0 auto; }
 .cap strong { display: block; color: var(--yellow); font-weight: 400; font-size: 20px; }
 #count { display: block; font-size: 14px; color: var(--grey); }
 .ctl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; }
-.ctl button { height: 44px; background: #000; color: var(--yellow); border: 1px solid var(--yellow); font: 17px Basic, system-ui, sans-serif; cursor: pointer; }
+.ctl button, .btn { height: 44px; background: var(--panel); color: var(--yellow); border: 1px solid var(--yellow); font: 17px Basic, system-ui, sans-serif; cursor: pointer; }
+
+.ctl button:disabled { opacity: .45; }
+/* the photo shown while flying past its flag, or at a camp */
+#card3d { position: absolute; z-index: 1; top: 12px; right: 12px; width: min(320px, 56%); padding: 6px; border: 1px solid var(--yellow); background: rgba(0,0,0,.8); color: var(--strong); font: inherit; text-align: center; cursor: pointer; }
+#card3d[hidden] { display: none; }
+#card3d img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+#card3d img[hidden] { display: none; }
+#card3d span { display: block; padding: 4px 2px 0; line-height: 1.3; }
+#card3d strong { display: block; color: var(--yellow); }
+#editbar[hidden] { display: none; }
+/* elevation profile of the fly-through, also its timeline */
+#profile { display: block; width: 100%; max-width: 800px; height: 64px; margin: 0 auto; flex: none; touch-action: none; cursor: pointer; }
+.btn { display: block; width: 100%; margin-top: 8px; }
+.ctl button:hover:enabled, .btn:hover { background: var(--yellow); color: var(--panel); }
 
 @media (max-width: 760px) {
   html { scroll-padding-top: 108px; }
@@ -105,7 +131,7 @@ li { margin-bottom: 4px; }
   .camps th, .camps td { border: 0; padding: 0; }
   .camps .note-text { grid-column: 1 / -1; margin-top: 4px; }
   .unesco { flex-direction: column; }
-  .grid { grid-template-columns: repeat(3, 1fr); }
+  .grid { grid-template-columns: 1fr 1fr; } /* v1.6 BEFORE: 3 across. WHY: titles under the photos need the width. NOW: 2 */
   .links { grid-template-columns: 1fr 1fr; }
   .pano img { height: 300px; }
 }

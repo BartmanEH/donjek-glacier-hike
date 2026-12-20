@@ -1,0 +1,324 @@
+// 3D view of the route: the topo map laid over the real terrain, at true scale (1 unit = 1 km, heights not exaggerated).
+// Terrain: img/terrain (tools/make_terrain.py). Library: three.js r170 in lib/.
+import * as THREE from './lib/three.module.min.js';
+import { OrbitControls } from './lib/OrbitControls.js';
+import { Line2 } from './lib/Line2.js';
+import { LineGeometry } from './lib/LineGeometry.js';
+import { LineMaterial } from './lib/LineMaterial.js';
+
+const N = 640, M = 746, MAPW = 4800, MAPH = 5592;
+const WX = 55.66 * 0.48064, WZ = 64.848 * 0.48064;   // km on the ground: web-map metres x cos(61.27 deg)
+
+export async function create(stage, route, sign, photos) {
+  const [buf, tex] = await Promise.all([
+    fetch('img/terrain/heights.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+    new THREE.TextureLoader().loadAsync('img/terrain/topo.webp')
+  ]);
+  const h = new Uint16Array(buf);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.append(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#10161d');
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+
+  // height in km at map position u, v (0..1 from the north-west corner)
+  const heightAt = (u, v) => {
+    const a = Math.min(N - 1.001, Math.max(0, u * (N - 1))), b = Math.min(M - 1.001, Math.max(0, v * (M - 1)));
+    const i = a | 0, j = b | 0, f = a - i, g = b - j, o = j * N + i;
+    return ((h[o] * (1 - f) + h[o + 1] * f) * (1 - g) + (h[o + N] * (1 - f) + h[o + N + 1] * f) * g) / 1000;
+  };
+  const at = (p, up) => { const u = p[0] / MAPW, v = p[1] / MAPH; return new THREE.Vector3((u - 0.5) * WX, heightAt(u, v) + up, (v - 0.5) * WZ); };
+
+  // terrain
+  const pos = new Float32Array(N * M * 3), uv = new Float32Array(N * M * 2), idx = new Uint32Array((N - 1) * (M - 1) * 6);
+  for (let j = 0, k = 0; j < M; j++) for (let i = 0; i < N; i++, k++) {
+    pos[k * 3] = (i / (N - 1) - 0.5) * WX; pos[k * 3 + 1] = h[k] / 1000; pos[k * 3 + 2] = (j / (M - 1) - 0.5) * WZ;
+    uv[k * 2] = i / (N - 1); uv[k * 2 + 1] = 1 - j / (M - 1);
+  }
+  for (let j = 0, k = 0; j < M - 1; j++) for (let i = 0; i < N - 1; i++) {
+    const a = j * N + i;
+    idx[k++] = a; idx[k++] = a + N; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + N; idx[k++] = a + N + 1;
+  }
+  const land = new THREE.BufferGeometry();
+  land.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  land.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  land.setIndex(new THREE.BufferAttribute(idx, 1));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  scene.add(new THREE.Mesh(land, new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+
+  // cut sides, so it looks like a solid block
+  const rim = [], side = [], base = 0.4;
+  for (let i = 0; i < N; i++) rim.push(i);
+  for (let j = 1; j < M; j++) rim.push(j * N + N - 1);
+  for (let i = N - 2; i >= 0; i--) rim.push((M - 1) * N + i);
+  for (let j = M - 2; j >= 0; j--) rim.push(j * N);
+  for (let k = 0; k < rim.length - 1; k++) {
+    const a = rim[k] * 3, b = rim[k + 1] * 3;
+    side.push(pos[a], pos[a + 1], pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[a], base, pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[b], base, pos[b + 2], pos[a], base, pos[a + 2]);
+  }
+  const wall = new THREE.BufferGeometry();
+  wall.setAttribute('position', new THREE.Float32BufferAttribute(side, 3));
+  scene.add(new THREE.Mesh(wall, new THREE.MeshBasicMaterial({ color: '#4a4036', side: THREE.DoubleSide })));
+
+  // the trail, 15 m above the ground so the terrain doesn't swallow it
+  const red = new LineMaterial({ color: '#e00000', linewidth: 4 });
+  route.track.forEach(seg => {
+    const line = []; let last = null;
+    seg.forEach((p, i) => {
+      if (last && i < seg.length - 1 && Math.hypot(p[0] - last[0], p[1] - last[1]) < 3) return;
+      const v = at(p, 0.015); line.push(v.x, v.y, v.z); last = p;
+    });
+    if (line.length > 3) scene.add(new Line2(new LineGeometry().setPositions(line), red));
+  });
+
+  // signs and names: same size on screen at any distance, on thin poles
+  const flags = [], poles = [];
+  const flag = (p, up, w, hgt, paint) => {
+    const c = document.createElement('canvas'), k = 3, g = c.getContext('2d');
+    c.width = w * k; c.height = hgt * k; g.scale(k, k); paint(g, w / 2, hgt / 2);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, alphaTest: 0.05 }));
+    const foot = at(p, 0); sp.position.copy(foot); sp.position.y += up; sp.center.set(0.5, 0);
+    flags.push([sp, w, hgt]); poles.push(foot.x, foot.y, foot.z, sp.position.x, sp.position.y, sp.position.z);
+    sp.renderOrder = 2;
+    scene.add(sp);
+    return sp;
+  };
+  const campSigns = route.camps.map((p, i) => flag(p, 0.35, 44, 28, (g, x, y) => sign(g, i + 1, x, y)));
+  flag(route.car, 0.35, 34, 34, (g, x, y) => sign(g, 0, x, y));
+  const names = route.names.map(n => flag([n[1], n[2]], 0.5, n[0].length * 8 + 16, 22, (g, x, y) => {
+    g.font = 'bold 14px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(n[0], x, y); g.fillStyle = '#fff'; g.fillText(n[0], x, y);
+  }));
+  names.forEach(sp => { sp.renderOrder = 1; sp.material.depthWrite = false; });   // camp signs win where they overlap
+  const pole = new THREE.BufferGeometry(); pole.setAttribute('position', new THREE.Float32BufferAttribute(poles, 3));
+  scene.add(new THREE.LineSegments(pole, new THREE.LineBasicMaterial({ color: '#111' })));
+
+  // Fly-through. Order in the file: [main loop 1, main loop 2 (ends at the car), first day up Burwash Creek, from the car to there].
+  const km = p => [(p[0] / MAPW - 0.5) * WX, (p[1] / MAPH - 0.5) * WZ];
+  const [one, two, start, car] = route.track, near = (list, q, from, to = list.length) => {
+    let best = from, d = Infinity;
+    for (let i = from; i < to; i++) { const e = Math.hypot(list[i][0] - q[0], list[i][1] - q[1]); if (e < d) { d = e; best = i; } }
+    return best;
+  };
+  const walk = [...car, ...start, ...one, ...two].map(km);
+  const kept = [walk[0]], dist = [0];                  // steps of 30 m or more: drops the GPS wobble while standing still
+  walk.forEach(p => { const l = kept[kept.length - 1], e = Math.hypot(p[0] - l[0], p[1] - l[1]); if (e >= 0.03) { kept.push(p); dist.push(dist[dist.length - 1] + e); } });
+  const STEP = 0.05, total = dist[dist.length - 1], path = [];
+  for (let d = 0, i = 0; d <= total; d += STEP) {
+    while (i < dist.length - 2 && dist[i + 1] < d) i++;
+    const f = (d - dist[i]) / (dist[i + 1] - dist[i]);
+    path.push([kept[i][0] + (kept[i + 1][0] - kept[i][0]) * f, kept[i][1] + (kept[i + 1][1] - kept[i][1]) * f]);
+  }
+  const L = path.length, soften = (list, r) => list.map((_, i) => {
+    let a = 0, b = 0, n = 0;
+    for (let k = Math.max(0, i - r); k <= Math.min(L - 1, i + r); k++) { a += list[k][0]; b += list[k][1]; n++; }
+    return [a / n, b / n];
+  });
+  const smooth = soften(soften(path, 10), 10);          // the camera follows this; the dot follows the real track
+  const pick = (list, t) => { const i = Math.min(L - 2, t | 0), f = t - i; return [list[i][0] + (list[i + 1][0] - list[i][0]) * f, list[i][1] + (list[i + 1][1] - list[i][1]) * f]; };
+  const ground = (a, b) => heightAt(a / WX + 0.5, b / WZ + 0.5);
+  const profile = path.map(p => ground(p[0], p[1]) * 1000);
+  const nights = []; route.camps.map(km).forEach(c => nights.push(near(path, c, nights.length ? nights[nights.length - 1] : 0)));
+
+  // Photo flags. Places come from tools/photos.json; the day keeps the way out and the way back apart where they share a valley.
+  const stops = [];
+  const sortStops = () => {
+    stops.length = 0;
+    photos.forEach(p => {
+      if (p.camp) { stops.push({ i: nights[p.camp - 1], camp: p.camp, photo: p }); return; }
+      stops.push({ i: near(path, km(p.at), p.day > 1 ? nights[p.day - 2] : 0, p.day < 9 ? nights[p.day - 1] + 1 : L), photo: p });
+    });
+    nights.forEach((n, k) => { if (!stops.some(s => s.camp === k + 1)) stops.push({ i: n, camp: k + 1, photo: null }); });
+    stops.sort((a, b) => a.i - b.i);
+  };
+  const toMap = ([a, b]) => [(a / WX + 0.5) * MAPW, (b / WZ + 0.5) * MAPH];
+  const pins = [], pinPoles = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#111' }));
+  pinPoles.frustumCulled = false; scene.add(pinPoles);
+  const setPins = () => {
+   pins.splice(0).forEach(n => [n.dotPin, n.pic].forEach(sp => {
+     scene.remove(sp); sp.material.map.dispose(); sp.material.dispose();
+     flags.splice(flags.findIndex(f => f[0] === sp), 1);
+   }));
+   campSigns.forEach(sp => { sp.userData.photo = null; });
+   sortStops(); poles.length = 0;
+   stops.forEach(s => {
+    if (s.camp) { if (s.photo) campSigns[s.camp - 1].userData.photo = s.photo; return; }
+    const p = path[s.i], l = pins[pins.length - 1];
+    if (l && Math.hypot(p[0] - l.p[0], p[1] - l.p[1]) < 0.2) return;      // one flag per place; the viewer's arrows reach the others
+    const spot = toMap(p);
+    const dotPin = flag(spot, 0.12, 22, 18, (g, x, y) => {                // from afar: a small camera
+      g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect(x - 9, y - 5, 18, 12, 2.5); g.rect(x - 4, y - 8, 8, 3); g.fill(); g.stroke();
+      g.fillStyle = '#000'; g.beginPath(); g.arc(x, y + 1, 3.2, 0, 7); g.fill();
+    });
+    const pic = flag(spot, 0.12, 78, 54, () => {});                        // close by: the photo itself
+    pic.visible = false;
+    dotPin.userData.photo = pic.userData.photo = s.photo;
+    pins.push({ p, dotPin, pic, thumb: s.photo.thumb, loaded: false });
+   });
+   pinPoles.geometry.dispose(); pinPoles.geometry = new THREE.BufferGeometry();
+   pinPoles.geometry.setAttribute('position', new THREE.Float32BufferAttribute(poles, 3));
+  };
+  setPins();
+  const showPins = (far) => pins.forEach(n => {
+    const close = camera.position.distanceTo(n.pic.position) < 7;
+    if (close && !n.loaded) {
+      n.loaded = true;
+      const im = new Image();
+      im.onload = () => {
+        const c = n.pic.material.map.image, g = c.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 7, 7, c.width - 14, c.height - 14);
+        n.pic.material.map.needsUpdate = true; n.ready = true; dirty = true;
+      };
+      im.src = n.thumb;
+    }
+    n.pic.visible = close && !!n.ready; n.dotPin.visible = !n.pic.visible && far;
+  });
+
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64;
+  g.beginPath(); g.arc(32, 32, 24, 0, 7); g.fillStyle = '#1565c0'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke();
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), sizeAttenuation: false, depthTest: false }));
+  dot.renderOrder = 5; dot.visible = false; scene.add(dot); flags.push([dot, 20, 20]);
+
+  let t = 0, speed = 1, flying = false, then = 0, yaw = 0, camY = 0, lookY = 0, listener = () => {}, passed = () => {}, hold = 0, campNow = 0;
+  const tell = () => {
+    const i = Math.round(t), leg = nights.filter(n => n <= i).length;
+    listener({ flying, speed, at: t / (L - 1), leg, km: t * STEP, metres: Math.round(profile[Math.min(L - 1, i)] / 10) * 10, started: dot.visible, camp: campNow });
+  };
+  const chase = (dt, jump) => {
+    const here = pick(path, t), mid = pick(smooth, t), ahead = pick(smooth, Math.min(L - 1.01, t + 14)), behind = pick(smooth, Math.max(0, t - 6));
+    const dx = ahead[0] - behind[0], dz = ahead[1] - behind[1], gy = ground(here[0], here[1]);
+    if (Math.hypot(dx, dz) > 0.1) {
+      const want = Math.atan2(dx, dz), turn = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
+      yaw += turn * (jump ? 1 : 1 - Math.exp(-dt * 1.4 * Math.max(1, speed)));
+    }
+    const x = mid[0] - Math.sin(yaw) * 2, z = mid[1] - Math.cos(yaw) * 2;
+    let y = gy + 0.95;                                  // high enough to see the dot over any ridge in between
+    for (let f = 0; f < 0.85; f += 0.07) {
+      const top = ground(x + (here[0] - x) * f, z + (here[1] - z) * f) + 0.12;
+      y = Math.max(y, (top - gy * f) / (1 - f));
+    }
+    y = Math.min(y, gy + 3);
+    const ease = jump ? 1 : 1 - Math.exp(-dt * 1.8 * Math.max(1, speed));
+    camY += (y - camY) * ease; lookY += (gy - lookY) * ease;
+    camera.position.set(x, Math.max(camY, ground(x, z) + 0.1), z);
+    controls.target.set(mid[0] + Math.sin(yaw) * 0.4, lookY, mid[1] + Math.cos(yaw) * 0.4);
+    camera.lookAt(controls.target);
+    dot.position.set(here[0], gy + 0.02, here[1]);
+    dirty = true; tell();
+  };
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 1.4, 1);
+  controls.minDistance = 1.5; controls.maxDistance = 80; controls.maxPolarAngle = 1.5;
+  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.screenSpacePanning = false; controls.zoomToCursor = true;
+
+  let running = false, dirty = true, w = 0, hgt = 0, first = true;
+  const size = () => {
+    w = stage.clientWidth; hgt = stage.clientHeight;
+    if (!w || !hgt) return;
+    renderer.setSize(w, hgt, false);
+    camera.aspect = w / hgt; camera.updateProjectionMatrix();
+    red.resolution.set(w, hgt);
+    const unit = 2 * Math.tan(camera.fov * Math.PI / 360) / hgt;
+    flags.forEach(([sp, a, b]) => sp.scale.set(a * unit, b * unit, 1));
+    if (first) {          // from the south-west, over the glacier; further back on a narrow screen
+      first = false;
+      const d = 45 * Math.max(1, 1.15 / camera.aspect);
+      camera.position.set(-0.42 * d, 0.62 * d, 0.66 * d); controls.update();
+    }
+    renderer.render(scene, camera);      // at once: resizing clears the picture
+  };
+  controls.addEventListener('change', () => { dirty = true; });
+  function fly(on) {
+    if (on && t >= L - 1.02) t = 0;
+    const jump = on && (!dot.visible || t === 0);
+    if (!on) { hold = 0; campNow = 0; }
+    flying = on; controls.enabled = !on; then = performance.now();
+    if (on) { dot.visible = true; chase(0, jump); } else tell();
+    dirty = true;
+  }
+  const frame = () => {
+    if (!running) return;
+    requestAnimationFrame(frame);
+    if (flying) {
+      names.forEach(sp => { sp.visible = true; });
+      showPins(true);
+      const now = performance.now(), dt = Math.min(0.1, (now - then) / 1000); then = now;
+      if (hold > 0) { hold -= dt; if (hold <= 0) campNow = 0; }
+      else {
+        const was = t;
+        t = Math.min(L - 1.01, t + dt * speed * 0.6 / STEP);    // 1x = 0.6 km a second, about 3 minutes in all
+        const first = stops.find(s => s.camp && s.i > was && s.i <= t);
+        if (first) { t = first.i; hold = 3; campNow = first.camp; }      // three seconds at every camp, then on by itself
+        stops.forEach(s => { if (s.i > was && s.i <= t) passed(s.photo, s.camp || 0); });
+      }
+      if (t >= L - 1.02) fly(false);
+      chase(dt, false);
+      dirty = false; renderer.render(scene, camera);
+      return;
+    }
+    controls.target.x = Math.max(-WX / 2, Math.min(WX / 2, controls.target.x));
+    controls.target.z = Math.max(-WZ / 2, Math.min(WZ / 2, controls.target.z));
+    controls.update();
+    const u = camera.position.x / WX + 0.5, v = camera.position.z / WZ + 0.5;   // never fly into a mountain
+    if (u > 0 && u < 1 && v > 0 && v < 1) { const low = heightAt(u, v) + 0.12; if (camera.position.y < low) { camera.position.y = low; dirty = true; } }
+    const roomy = w > 700 || camera.position.distanceTo(controls.target) < 28;       // on phones, names only from closer by
+    names.forEach(sp => { sp.visible = roomy; });
+    if (dirty) showPins(roomy);
+    if (dirty) { dirty = false; renderer.render(scene, camera); }
+  };
+  new ResizeObserver(() => { if (running) size(); }).observe(stage);      // also when the caption changes height
+  return {
+    resume() { size(); if (!running) { running = true; frame(); } },
+    pause() { if (flying) fly(false); running = false; },
+    profile, total, nights: nights.map(n => n / (L - 1)),
+    get stops() { return stops.filter(s => s.photo).map(s => s.i / (L - 1)); },
+    // Edit mode (?edit): the trail point under a point on the screen, as map pixels and day; where the trail passes twice, the one nearest the dot.
+    trailAt(x, y) {
+      const ray = new THREE.Vector3(x / w * 2 - 1, 1 - y / hgt * 2, 0.5).unproject(camera).sub(camera.position).normalize(), q = new THREE.Vector3();
+      for (let d = 0.05; d < 120; d += Math.max(0.01, d * 0.002)) {
+        q.copy(camera.position).addScaledVector(ray, d);
+        if (Math.abs(q.x) > WX / 2 || Math.abs(q.z) > WZ / 2 || q.y > ground(q.x, q.z)) continue;
+        let best = Infinity; path.forEach(p => { best = Math.min(best, Math.hypot(p[0] - q.x, p[1] - q.z)); });
+        if (best > Math.max(0.15, d * 0.03)) return null;                  // not near the trail
+        let pick = -1; path.forEach((p, i) => { if (Math.hypot(p[0] - q.x, p[1] - q.z) < best + 0.04 && (pick < 0 || Math.abs(i - t) < Math.abs(pick - t))) pick = i; });
+        return { at: toMap(path[pick]), day: nights.filter(n => n < pick).length + 1, km: pick * STEP };
+      }
+      return null;
+    },
+    refresh() { setPins(); size(); dirty = true; },
+    goTo(photo) { const s = stops.find(q => q.photo === photo); if (flying) fly(false); t = Math.min(L - 1.01, s.i); dot.visible = true; chase(0, true); return s.i * STEP; },
+    onFlight(f, p) { listener = f; passed = p; tell(); },
+    // the photo flag or camp sign under a point on the screen
+    hit(x, y) {
+      let best = null, dist = Infinity;
+      const seen = sp => {
+        for (let k = 1; k < 30; k++) { v.lerpVectors(camera.position, sp.position, k / 30); if (v.y < ground(v.x, v.z)) return false; }
+        return true;
+      }, v = new THREE.Vector3();
+      flags.forEach(([sp, a, b]) => {
+        if (!sp.visible || !sp.userData.photo) return;
+        v.copy(sp.position).project(camera);
+        if (v.z > 1) return;
+        const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * hgt, d = camera.position.distanceTo(sp.position);
+        if (Math.abs(x - px) < a / 2 + 4 && y < py + 6 && y > py - b - 4 && d < dist && seen(sp)) { best = sp.userData.photo; dist = d; }
+      });
+      return best;
+    },
+    toggle() { fly(!flying); },
+    faster(k) { speed = Math.min(8, Math.max(0.25, speed * k)); tell(); },
+    seek(f) { t = Math.max(0, Math.min(1, f)) * (L - 1.01); hold = 0; campNow = 0; dot.visible = true; chase(0, true);
+      const s = stops.filter(q => q.photo && q.i <= t + 2 && q.i > t - 12).pop();       // a photo from the last 600 m
+      passed(s ? s.photo : null, s && s.camp || 0, true);
+    },
+    zoom(f) {
+      if (flying) return;
+      const d = camera.position.clone().sub(controls.target), l = Math.min(controls.maxDistance, Math.max(controls.minDistance, d.length() * f));
+      camera.position.copy(controls.target).add(d.setLength(l)); dirty = true;
+    }
+  };
+}
