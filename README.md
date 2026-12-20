@@ -8,7 +8,7 @@ https://bartmaneh.github.io/donjek-glacier-hike/ (linked from both innoengserv.c
 - `style.css`, `site.js`: look, photo viewer, footer year. No build step, no dependencies; fonts (Anton, Basic) come from Google Fonts.
 - `img/photos`, `img/thumbs`: the 42 gallery pictures in the Wix order. 41 and 42 are the panoramas (full versions: `img/panorama-*.jpg`).
 
-Changed from the Wix site: five pages became one; the contact form became the four profile links (Pages can't receive
+Changed from the Wix site: five pages became one; the contact form became four profile links with icons (v1.1) (Pages can't receive
 forms); the panoramas' white stitching edges are black; three caption typos fixed. Bump `#version` in the footer with each change.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

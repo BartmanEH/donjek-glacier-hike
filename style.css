@@ -56,7 +56,11 @@ li { margin-bottom: 4px; }
 
 .talk { background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url(img/chert-creek.jpg) center / cover; min-height: 320px; }
 .links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.links a { background: var(--yellow); color: #000; text-align: center; text-decoration: none; padding: 10px 4px; }
+/* v1.1 BEFORE: solid yellow text buttons. WHY: Bart wanted social icons. NOW: yellow icon over the name on a dark tile, inverting on hover. */
+.links a { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 4px 14px; background: rgba(0,0,0,.72); border: 1px solid var(--yellow); color: #fff; text-decoration: none; transition: background .2s, color .2s; }
+.links svg { width: 36px; height: 36px; fill: var(--yellow); transition: fill .2s; }
+.links a:hover, .links a:focus-visible { background: var(--yellow); color: #000; }
+.links a:hover svg, .links a:focus-visible svg { fill: #000; }
 
 /* Bart's footer standard: notice stays on screen, version just below the edge until the end of the page. */
 .footer { position: sticky; bottom: -22px; z-index: 3; height: 61px; display: flex; flex-direction: column; align-items: center; font: 14px/1.5 -apple-system, system-ui, sans-serif; color: var(--grey); white-space: nowrap; background: #000; border-top: 1px solid var(--line); }
