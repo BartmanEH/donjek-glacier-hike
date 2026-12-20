@@ -87,5 +87,9 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.22: the ice wall at the glacier toe in 3D. `img/terrain/toe.bin` (`tools/make_toe.py`) has heights every 6 m for 4.2 x 5 km around the toe, from the
+ArcticDEM strip of 2019-09-08 (2 m, Polar Geospatial Center), made from the same satellite pictures as Esri's 2019 imagery, so wall and picture fit. The
+42 m grid had turned the wall (43 m at photo 24) into a ramp. Shown only with the 2019 picture, with sharper satellite tiles there and shading on
+steep faces only. Other dates exist (2013, 2016, 2022, 2024, partly with gaps); nothing that fine exists for 2003.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

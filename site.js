@@ -395,13 +395,33 @@
     mine.done.catch(function () { /* whoever waits for it says so */ });
     return mine;
   }
+  // Sharper satellite for the glacier toe (v1.22): level 16 (1.2 m a pixel, about 240 tiles; 15 on phones and small GPUs), 2019 only.
+  var toePic = null;
+  function toePicture(f) {
+    if (toePic) return toePic;
+    var z = satLevel() === 14 ? 16 : 15, T = 2 * WORLD / Math.pow(2, z), k = 256 / T, c = document.createElement('canvas'), g = c.getContext('2d'), jobs = [];
+    var mx = -15546880 + f.u0 * 55660, my = 8721044 - f.v0 * 64848, mw = (f.u1 - f.u0) * 55660, mh = (f.v1 - f.v0) * 64848;
+    c.width = Math.round(mw * k); c.height = Math.round(mh * k);
+    for (var j = Math.floor((WORLD - my) / T); j <= Math.floor((WORLD - my + mh) / T); j++)
+      for (var i = Math.floor((WORLD + mx) / T); i <= Math.floor((WORLD + mx + mw) / T); i++) jobs.push(new Promise(function (ok, no) {
+        var im = new Image(), a = Math.round((i * T - WORLD - mx) * k), b = Math.round((j * T - WORLD + my) * k);
+        im.crossOrigin = 'anonymous';
+        im.onload = function () { g.drawImage(im, a, b, 257, 257); ok(); };
+        im.onerror = no;
+        im.src = tileUrl('2019', z, j, i);
+      }));
+    toePic = Promise.all(jobs).then(function () { return c; }, function () { toePic = null; return null; });      // without it the toe keeps the big picture
+    return toePic;
+  }
   var sat3Year = null;      // the year now on the terrain
   function show3(on) {      // the label says what a click switches to
     var b = $('sat3d'), want = year;
     if (!scene3) return;
     b.disabled = $('year3d').disabled = true; if (on) b.textContent = 'Loading…';
     (on ? satPicture().done : Promise.resolve(null)).then(function (c) {
-      scene3.setMap(c); sat3Year = on ? want : null; b.setAttribute('aria-pressed', on); $('credit3d').hidden = $('year3d').hidden = !on;
+      var wall = on && want === '2019';      // the ice stood elsewhere in the older pictures, and the topo map is older too
+      scene3.setMap(c); scene3.setToe(wall, wall ? toePicture(scene3.toeFrame) : null).catch(function () { /* the toe stays coarse */ });
+      sat3Year = on ? want : null; b.setAttribute('aria-pressed', on); $('credit3d').hidden = $('year3d').hidden = !on;
     }).catch(function () { on = sat3Year !== null; $('cap3d').textContent = 'The satellite picture could not be loaded.'; }).then(function () {
       b.disabled = $('year3d').disabled = false; b.textContent = on ? 'Topo' : 'Satellite';
       if (on && sat3Year && sat3Year !== year) setYear(sat3Year);      // a year that failed: back to the one shown

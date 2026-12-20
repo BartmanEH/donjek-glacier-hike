@@ -7,6 +7,9 @@ import { LineGeometry } from './lib/LineGeometry.js';
 import { LineMaterial } from './lib/LineMaterial.js';
 
 const N = 640, M = 746, MAPW = 4800, MAPH = 5592;
+// v1.22, the glacier toe in fine detail (Bart, 2026-12-20: "i'd like some vertical wall perspective at the toe"). heights.bin has a point every 42 m, which made
+// a 100 m ramp of the 45 m ice wall; toe.bin (tools/make_toe.py) splits cells I..I+NX, J..J+NY in K: every 6 m. Heights of 2019-09-08, so only with that year's picture.
+const TOE = { I: 160, J: 534, NX: 100, NY: 120, K: 7 };
 const WX = 55.66 * 0.48064, WZ = 64.848 * 0.48064;   // km on the ground: web-map metres x cos(61.27 deg)
 
 export async function create(stage, route, sign, photos) {
@@ -20,10 +23,19 @@ export async function create(stage, route, sign, photos) {
   stage.append(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#10161d');
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.02, 200);
 
   // height in km at map position u, v (0..1 from the north-west corner)
+  let toeH = null, toeOn = false;      // fine heights in decimetres; whether they are showing
+  const TW = TOE.NX * TOE.K + 1, TH = TOE.NY * TOE.K + 1;
   const heightAt = (u, v) => {
+    if (toeOn) {
+      const a = (u * (N - 1) - TOE.I) * TOE.K, b = (v * (M - 1) - TOE.J) * TOE.K;
+      if (a >= 0 && b >= 0 && a < TW - 1 && b < TH - 1) {
+        const i = a | 0, j = b | 0, f = a - i, g = b - j, o = j * TW + i;
+        return ((toeH[o] * (1 - f) + toeH[o + 1] * f) * (1 - g) + (toeH[o + TW] * (1 - f) + toeH[o + TW + 1] * f) * g) / 10000;
+      }
+    }
     const a = Math.min(N - 1.001, Math.max(0, u * (N - 1))), b = Math.min(M - 1.001, Math.max(0, v * (M - 1)));
     const i = a | 0, j = b | 0, f = a - i, g = b - j, o = j * N + i;
     return ((h[o] * (1 - f) + h[o + 1] * f) * (1 - g) + (h[o + N] * (1 - f) + h[o + N + 1] * f) * g) / 1000;
@@ -36,9 +48,13 @@ export async function create(stage, route, sign, photos) {
     pos[k * 3] = (i / (N - 1) - 0.5) * WX; pos[k * 3 + 1] = h[k] / 1000; pos[k * 3 + 2] = (j / (M - 1) - 0.5) * WZ;
     uv[k * 2] = i / (N - 1); uv[k * 2 + 1] = 1 - j / (M - 1);
   }
-  for (let j = 0, k = 0; j < M - 1; j++) for (let i = 0; i < N - 1; i++) {
+  // the cells the fine toe replaces come last, so they can be left out
+  const inToe = (i, j) => i >= TOE.I && i < TOE.I + TOE.NX && j >= TOE.J && j < TOE.J + TOE.NY;
+  let k6 = 0;
+  for (const last of [false, true]) for (let j = 0; j < M - 1; j++) for (let i = 0; i < N - 1; i++) {
+    if (inToe(i, j) !== last) continue;
     const a = j * N + i;
-    idx[k++] = a; idx[k++] = a + N; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + N; idx[k++] = a + N + 1;
+    idx[k6++] = a; idx[k6++] = a + N; idx[k6++] = a + 1; idx[k6++] = a + 1; idx[k6++] = a + N; idx[k6++] = a + N + 1;
   }
   const land = new THREE.BufferGeometry();
   land.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -49,6 +65,37 @@ export async function create(stage, route, sign, photos) {
   const landMat = new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   scene.add(new THREE.Mesh(land, landMat));
   let satTex = null;   // v1.9: the satellite picture (a canvas from site.js), made into a texture once
+
+  let toe = null, toeTex = null, toeWanted = false;
+  const makeToe = () => {
+    const p = new Float32Array(TW * TH * 3), t = new Float32Array(TW * TH * 2), c = new Float32Array(TW * TH * 3), x = new Uint32Array((TW - 1) * (TH - 1) * 6);
+    const step = WX / (N - 1) / TOE.K * 10000;      // decimetres between points
+    for (let j = 0, k = 0; j < TH; j++) for (let i = 0; i < TW; i++, k++) {
+      const u = (TOE.I + i / TOE.K) / (N - 1), v = (TOE.J + j / TOE.K) / (M - 1);
+      p[k * 3] = (u - 0.5) * WX; p[k * 3 + 1] = toeH[k] / 10000; p[k * 3 + 2] = (v - 0.5) * WZ; t[k * 2] = u; t[k * 2 + 1] = 1 - v;
+      // Only walls are shaded (from about 35 degrees, full at 60): seen from straight above, the picture has no ice face to show.
+      const l = j * TW, e = toeH[l + Math.max(0, i - 1)], w = toeH[l + Math.min(TW - 1, i + 1)], n = toeH[Math.max(0, j - 1) * TW + i], s = toeH[Math.min(TH - 1, j + 1) * TW + i];
+      let f = Math.min(1, Math.max(0, (Math.hypot(w - e, s - n) / 2 / step - 0.7) / 1)); f = f * f * (3 - 2 * f);
+      c[k * 3] = 1 - 0.5 * f; c[k * 3 + 1] = 1 - 0.4 * f; c[k * 3 + 2] = 1 - 0.32 * f;
+    }
+    for (let j = 0, k = 0; j < TH - 1; j++) for (let i = 0; i < TW - 1; i++) {
+      const a = j * TW + i;
+      x[k++] = a; x[k++] = a + TW; x[k++] = a + 1; x[k++] = a + 1; x[k++] = a + TW; x[k++] = a + TW + 1;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(t, 2)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    g.setIndex(new THREE.BufferAttribute(x, 1));
+    toe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    scene.add(toe);
+  };
+  const showToe = on => {
+    if (toe) { toe.visible = on; toe.material.map = toeTex || landMat.map; toe.material.needsUpdate = true; }
+    if (on !== toeOn) {
+      toeOn = on; land.setDrawRange(0, on ? idx.length - TOE.NX * TOE.NY * 6 : Infinity);
+      drawTrail(); setPins(); size();
+    }
+    dirty = true;
+  };
 
   // cut sides, so it looks like a solid block
   const rim = [], side = [], base = 0.4;
@@ -66,14 +113,16 @@ export async function create(stage, route, sign, photos) {
 
   // the trail, 15 m above the ground so the terrain doesn't swallow it
   const red = new LineMaterial({ color: '#e00000', linewidth: 4 });
-  route.track.forEach(seg => {
+  const trail = new THREE.Group(); scene.add(trail);
+  const drawTrail = () => { trail.children.slice().forEach(l => { trail.remove(l); l.geometry.dispose(); }); route.track.forEach(seg => {      // again when the toe's heights change
     const line = []; let last = null;
     seg.forEach((p, i) => {
       if (last && i < seg.length - 1 && Math.hypot(p[0] - last[0], p[1] - last[1]) < 3) return;
       const v = at(p, 0.015); line.push(v.x, v.y, v.z); last = p;
     });
-    if (line.length > 3) scene.add(new Line2(new LineGeometry().setPositions(line), red));
-  });
+    if (line.length > 3) trail.add(new Line2(new LineGeometry().setPositions(line), red));
+  }); };
+  drawTrail();
 
   // signs and names: same size on screen at any distance, on thin poles
   const flags = [], poles = [];
@@ -231,7 +280,8 @@ export async function create(stage, route, sign, photos) {
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 1.4, 1);
-  controls.minDistance = 1.5; controls.maxDistance = 80; controls.maxPolarAngle = 1.5;
+  // v1.22 BEFORE: no closer than 1.5 km and 120 m above the ground. WHY: to stand before the ice wall. NOW: 300 m and 30 m.
+  controls.minDistance = 0.3; controls.maxDistance = 80; controls.maxPolarAngle = 1.5;
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.screenSpacePanning = false; controls.zoomToCursor = true;
 
   let running = false, dirty = true, w = 0, hgt = 0, first = true;
@@ -299,7 +349,7 @@ export async function create(stage, route, sign, photos) {
     controls.target.z = Math.max(-WZ / 2, Math.min(WZ / 2, controls.target.z));
     controls.update();
     const u = camera.position.x / WX + 0.5, v = camera.position.z / WZ + 0.5;   // never fly into a mountain
-    if (u > 0 && u < 1 && v > 0 && v < 1) { const low = heightAt(u, v) + 0.12; if (camera.position.y < low) { camera.position.y = low; dirty = true; } }
+    if (u > 0 && u < 1 && v > 0 && v < 1) { const low = heightAt(u, v) + 0.03; if (camera.position.y < low) { camera.position.y = low; dirty = true; } }
     const roomy = w > 700 || camera.position.distanceTo(controls.target) < 28;       // on phones, names only from closer by
     names.forEach(sp => { sp.visible = roomy; });
     if (dirty) showPins(roomy);
@@ -313,6 +363,24 @@ export async function create(stage, route, sign, photos) {
       if (canvas && satTex && satTex.image !== canvas) { satTex.dispose(); satTex = null; }   // v1.21: another year
       if (canvas && !satTex) satTex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, anisotropy: tex.anisotropy });
       landMat.map = canvas ? satTex : tex; landMat.needsUpdate = true; dirty = true;
+    },
+    toeFrame: { u0: TOE.I / (N - 1), u1: (TOE.I + TOE.NX) / (N - 1), v0: TOE.J / (M - 1), v1: (TOE.J + TOE.NY) / (M - 1) },
+    // The fine toe on or off. picture: a promise of a sharper satellite canvas of toeFrame; until it comes the toe wears the big picture.
+    async setToe(on, picture) {
+      toeWanted = on;
+      if (!on) { showToe(false); return; }
+      if (!toeH) {
+        const r = await fetch('img/terrain/toe.bin'); if (!r.ok) throw new Error(r.status);
+        const b = new Uint16Array(await r.arrayBuffer());
+        if (!toeH) { toeH = b; makeToe(); }
+      }
+      if (toeWanted) showToe(true);
+      const c = await picture;
+      if (c && !toeTex) {
+        toeTex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: tex.anisotropy });
+        const f = this.toeFrame; toeTex.repeat.set(1 / (f.u1 - f.u0), 1 / (f.v1 - f.v0)); toeTex.offset.set(-f.u0 / (f.u1 - f.u0), -(1 - f.v1) / (f.v1 - f.v0));
+      }
+      if (toeWanted) showToe(true);
     },
     profile, total, nights: nights.map(n => n / (L - 1)),
     get stops() { return stops.filter(s => s.photo).map(s => s.i / (L - 1)); },
