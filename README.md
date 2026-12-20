@@ -20,4 +20,8 @@ v1.4: the route map shows the park boundary, drawn by `tools/make_route.py` on `
 before). The line is the dashed boundary printed on the topo map (Bart's choice), not
 today's official one, which leaves the dashes at the Duke River.
 
+v1.5: new route map from the Government of Canada digital topo map plus terrain shading, with the 2003 GPS track
+(`tools/make_topo.py`). `img/route.jpg` is on the page; a click opens `img/route-large.jpg` (4800 x 5592) in its own zoom and
+drag viewer (`#mapview`). The v1.4 map is kept for posterity as `img/route-2003.jpg`, linked under the new one.
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

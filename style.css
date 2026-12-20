@@ -79,9 +79,13 @@ li { margin-bottom: 4px; }
 .footer img:hover { transform: scale(1.5); }
 #version { height: 22px; font-size: 12px; line-height: 1; color: #888; }
 
-#viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 12px; border: 0; background: #000; color: var(--text); }
-#viewer[open] { display: flex; flex-direction: column; gap: 10px; }
-#viewer::backdrop { background: #000; }
+#viewer, #mapview { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 12px; border: 0; background: #000; color: var(--text); }
+#viewer[open], #mapview[open] { display: flex; flex-direction: column; gap: 10px; }
+#viewer::backdrop, #mapview::backdrop { background: #000; }
+/* the small map shows behind the big one while it loads */
+#stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#stage:active { cursor: grabbing; }
+#mapimg { position: absolute; left: 0; top: 0; width: 4800px; height: 5592px; max-width: none; transform-origin: 0 0; background: url(img/route.jpg) 0 0 / 100% 100%; }
 #big { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 .cap { text-align: center; max-width: 800px; margin: 0 auto; }
 .cap strong { display: block; color: var(--yellow); font-weight: 400; font-size: 20px; }

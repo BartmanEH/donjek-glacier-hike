@@ -1,4 +1,4 @@
-"""Draws the park boundary on the route map: img/route-original.jpg -> img/route.jpg (twice the size, so the line is sharp).
+"""Draws the park boundary on the route map: img/route-original.jpg -> img/route-2003.jpg (twice the size, so the line is sharp).
 Run: python3 tools/make_route.py (needs ImageMagick). LINE is the dashed boundary printed on the topo map, traced in
 route-original.jpg pixels. Not today's official boundary: that one turns south at the Duke River and leaves the dashes."""
 import os, subprocess
@@ -14,4 +14,4 @@ subprocess.run(['magick', I + 'route-original.jpg', '-filter', 'Lanczos', '-resi
     '(', I + 'route-original.jpg', '-filter', 'Lanczos', '-resize', '200%',
     '(', '+clone', '-fx', 'r>0.75&&g<0.35&&b<0.35?1:0', '-colorspace', 'gray', '-blur', '0x0.6', ')',
     '-alpha', 'off', '-compose', 'CopyOpacity', '-composite', ')',
-    '-compose', 'over', '-composite', '-quality', '86', I + 'route.jpg'], check=True)
+    '-compose', 'over', '-composite', '-quality', '86', I + 'route-2003.jpg'], check=True)

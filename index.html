@@ -68,8 +68,8 @@
           </dl>
         </div>
         <figure>
-          <a class="zoom" href="img/route.jpg" data-title="Our route" data-text="Campsites indicated by number. Kluane National Park is shaded green."><img src="img/route.jpg" width="920" height="1184" loading="lazy" alt="Topographic map with the loop in red, campsites 001 to 008 and the park boundary in green"></a>
-          <figcaption>Our route with campsites indicated by number, park in green</figcaption>
+          <a class="bigmap" href="img/route-large.jpg"><img src="img/route.jpg" width="1000" height="1165" loading="lazy" alt="Shaded topographic map with our loop in red, campsites 001 to 008 and the car"></a>
+          <figcaption>Our route from the 2003 GPS log, campsites by number. Tap or click the map to zoom in, or see <a class="zoom" href="img/route-2003.jpg" data-title="Our original map" data-text="The 2003 map: the scanned topo map with our GPS track, and the park shaded green.">our original 2003 map</a>.</figcaption>
         </figure>
       </div>
       <h3>Camp spots</h3>
@@ -193,8 +193,13 @@
   </section>
 </main>
 
-<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.4</span></div>
+<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.5</span></div>
 
+<dialog id="mapview" aria-label="Detailed route map">
+  <div id="stage"><img id="mapimg" width="4800" height="5592" alt="Detailed topographic map of our route" draggable="false"></div>
+  <div class="cap"><span>Scroll or pinch to zoom, drag to move</span></div>
+  <div class="ctl"><button type="button" id="zoomOut" aria-label="Zoom out">&minus;</button><button type="button" id="mapClose">Close</button><button type="button" id="zoomIn" aria-label="Zoom in">+</button></div>
+</dialog>
 <dialog id="viewer" aria-label="Photo viewer">
   <img id="big" alt="">
   <div class="cap"><strong id="capTitle"></strong><span id="capText"></span><span id="count"></span></div>
