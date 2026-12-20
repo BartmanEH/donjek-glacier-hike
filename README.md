@@ -12,4 +12,8 @@ Changed from the Wix site: five pages became one; the contact form became four p
 forms); the panoramas' white stitching edges are black; three caption typos fixed. Added in v1.2 from innoengserv.com `kluane/kluane.htm`:
 the camp spot table and two details (rocks fell twice; the sheep was along Duke River). Bump `#version` in the footer with each change.
 
+v1.3: the Yukon GIF became two SVG maps, drawn by `tools/make_maps.py` from Natural Earth outlines. The green
+shape is the National Park plus the Park Reserve (`tools/kluane.geojson`, Open Government Licence - Canada: keep the credit
+under the maps); the red dot is the centre of our loop.
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`
