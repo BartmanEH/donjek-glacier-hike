@@ -67,4 +67,7 @@ v1.12: sharper 3D satellite: `satLevel()` picks Esri level 14 (about 5 m a pixel
 8192 px textures and it isn't an iPhone/iPad (Safari caps a canvas at 16.7 million pixels); else level 13 (about 10 m). The source here is WorldView-2,
 2019-09-08, 0.5 m, which Esri serves at 1.2 m (level 17, what the 2D map shows close up); level 17 in 3D would need tiles loaded near the camera.
 
+v1.13: the pause button became a "Pauses" toggle (filled yellow when on) and a length dropdown (1, 2, 3, 5, 10 s) in the same column; on and 2 s
+at first (Bart's choice), both remembered on the device (localStorage `pauseOn`, `pauseLen`).
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

@@ -384,7 +384,7 @@
       $('sat3d').click();   // v1.10: switch to satellite (ready or nearly, fetched alongside)
       $('cap3d').textContent = hint3;
       if (v3.open) v.resume();
-      v.setPause(pauseSec);
+      v.setPause(pauseOn ? pauseSec : 0);
       v.onFlight(onFlight, onPhoto);
       startEdit();
     }).catch(function () { $('cap3d').textContent = 'The 3D view could not start in this browser.'; });
@@ -646,16 +646,22 @@
   $('fly').addEventListener('click', function () { if (scene3) scene3.toggle(); });
   $('slower').addEventListener('click', function () { if (scene3) scene3.faster(0.5); });
   $('faster').addEventListener('click', function () { if (scene3) scene3.faster(2); });
-  // Pauses in the flight (v1.11): none or 1 to 10 seconds at every camp and photo, remembered on this device; 3 s at first (Bart).
-  var PAUSES = [0, 1, 2, 3, 5, 10], pauseSec = 3;
-  try { var ps = localStorage.getItem('pauseSec'); if (ps !== null && PAUSES.indexOf(+ps) >= 0) pauseSec = +ps; } catch (e) { /* the default */ }
-  function pauseLabel() { $('pauses').textContent = pauseSec ? 'Pause ' + pauseSec + ' s' : 'No pauses'; }
-  pauseLabel();
-  $('pauses').addEventListener('click', function () {
-    pauseSec = PAUSES[(PAUSES.indexOf(pauseSec) + 1) % PAUSES.length]; pauseLabel();
-    try { localStorage.setItem('pauseSec', pauseSec); } catch (e) { /* this visit only */ }
-    if (scene3) scene3.setPause(pauseSec);
-  });
+  // Pauses in the flight: a toggle and a length, both remembered on this device; on, 2 s at first (Bart).
+  // BEFORE v1.13: one button cycling none/1/2/3/5/10 s (v1.11, 3 s first). WHY: Bart, 2026-12-20: "i don't like the click cycle for pauses.
+  // need a pauses toggle and dropdown for time", "default 2". NOW: Pauses toggle + 1/2/3/5/10 s dropdown, on and 2 s first.
+  var pauseOn = true, pauseSec = 2;
+  try {
+    if (localStorage.getItem('pauseOn') === '0') pauseOn = false;
+    var ps = +localStorage.getItem('pauseLen'); if ([1, 2, 3, 5, 10].indexOf(ps) >= 0) pauseSec = ps;
+  } catch (e) { /* the defaults */ }
+  function pauseSet(save) {
+    $('pauses').setAttribute('aria-pressed', pauseOn); $('pauseLen').value = pauseSec; $('pauseLen').disabled = !pauseOn;
+    if (scene3) scene3.setPause(pauseOn ? pauseSec : 0);
+    if (save) try { localStorage.setItem('pauseOn', pauseOn ? '1' : '0'); localStorage.setItem('pauseLen', pauseSec); } catch (e) { /* this visit only */ }
+  }
+  pauseSet(false);
+  $('pauses').addEventListener('click', function () { pauseOn = !pauseOn; pauseSet(true); });
+  $('pauseLen').addEventListener('change', function () { pauseSec = +this.value; pauseSet(true); });
   window.addEventListener('resize', function () { if (v3.open) drawProfile(); });
   $('close3d').addEventListener('click', function () { v3.close(); });
   v3.addEventListener('close', function () { if (scene3) scene3.pause(); });

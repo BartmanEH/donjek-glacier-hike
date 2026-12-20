@@ -118,6 +118,11 @@ li { margin-bottom: 4px; }
 .ctl.two { grid-template-columns: 1fr 1fr; }
 .ctl.four { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr); }   /* minmax: "Slower" must not widen its column (v1.11) */
 .ctl.four button { padding: 0 2px; }
+.pausebox { display: flex; gap: 4px; min-width: 0; }   /* v1.13: Pauses toggle + length dropdown in one column */
+.pausebox button { flex: 1; min-width: 0; }
+.pausebox select { width: 54px; height: 44px; padding: 0 2px; background: var(--panel); color: var(--yellow); border: 1px solid var(--yellow); font: 17px Basic, system-ui, sans-serif; cursor: pointer; }
+.pausebox select:disabled { opacity: .45; cursor: default; }
+#pauses[aria-pressed="true"] { background: var(--yellow); color: var(--panel); }
 #credit, #credit3d { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; background: rgba(0,0,0,.6); color: #ccc; font: 11px system-ui, sans-serif; text-align: center; pointer-events: none; }
 #credit[hidden], #credit3d[hidden] { display: none; }
 .ctl[hidden] { display: none; }
