@@ -54,5 +54,7 @@ topo tiles, with Esri's required credit ("Powered by Esri" and the sources, from
 (`ESRI` in `site.js`) is from Bart's free ArcGIS Location Platform account (BartmanEH): a "private application" key, so Esri can't limit it to this
 site; it may only read basemaps and the account has no billing, so a copied key can at worst use up the month's free tiles. **It expires about
 2027-12-20**: make a new key before then and replace `ESRI`.
+The 3D view has the same button (also v1.9): `satCanvas()` in `site.js` stitches Esri level 13 over the map's frame (168 tiles, about 2900 x 3400 px,
+loaded with crossOrigin; Esri allows it) and `setMap()` in `view3d.js` swaps it onto the terrain. Close up in the flight it is about as sharp as the topo.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

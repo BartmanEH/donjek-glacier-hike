@@ -46,7 +46,9 @@ export async function create(stage, route, sign, photos) {
   land.setIndex(new THREE.BufferAttribute(idx, 1));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  scene.add(new THREE.Mesh(land, new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+  const landMat = new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  scene.add(new THREE.Mesh(land, landMat));
+  let satTex = null;   // v1.9: the satellite picture (a canvas from site.js), made into a texture once
 
   // cut sides, so it looks like a solid block
   const rim = [], side = [], base = 0.4;
@@ -285,6 +287,10 @@ export async function create(stage, route, sign, photos) {
   return {
     resume() { size(); if (!running) { running = true; frame(); } },
     pause() { if (flying) fly(false); running = false; },
+    setMap(canvas) {   // a canvas: satellite on the terrain; null: back to the topo map
+      if (canvas && !satTex) satTex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, anisotropy: tex.anisotropy });
+      landMat.map = canvas ? satTex : tex; landMat.needsUpdate = true; dirty = true;
+    },
     profile, total, nights: nights.map(n => n / (L - 1)),
     get stops() { return stops.filter(s => s.photo).map(s => s.i / (L - 1)); },
     // Edit mode (?edit): the trail point under a point on the screen, as map pixels and day; where the trail passes twice, the one nearest the dot.

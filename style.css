@@ -117,8 +117,8 @@ li { margin-bottom: 4px; }
 .ctl.five { grid-template-columns: 1fr 2fr 2fr 2fr 1fr; }
 .ctl.two { grid-template-columns: 1fr 1fr; }
 .ctl.four { grid-template-columns: 1fr 2fr 2fr 1fr; }
-#credit { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; background: rgba(0,0,0,.6); color: #ccc; font: 11px system-ui, sans-serif; text-align: center; pointer-events: none; }
-#credit[hidden] { display: none; }
+#credit, #credit3d { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; background: rgba(0,0,0,.6); color: #ccc; font: 11px system-ui, sans-serif; text-align: center; pointer-events: none; }
+#credit[hidden], #credit3d[hidden] { display: none; }
 .ctl[hidden] { display: none; }
 .box { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; background: var(--panel); color: var(--text); border: 1px solid var(--yellow); }
 .box::backdrop { background: rgba(0,0,0,.7); }

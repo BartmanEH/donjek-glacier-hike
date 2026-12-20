@@ -322,6 +322,34 @@
   $('zoomIn').addEventListener('click', function () { middle(1.7); });
   $('zoomOut').addEventListener('click', function () { middle(1 / 1.7); });
   $('mapClose').addEventListener('click', function () { mv.close(); });
+  // The satellite picture for the 3D view (v1.9): Esri level 13 over the map's frame (about 2900 x 3400 px, 168 tiles), made once.
+  var satPic = null;
+  function satCanvas() {
+    if (satPic) return satPic;
+    var z = 13, T = 2 * WORLD / 8192, k = 256 / T, c = document.createElement('canvas'), g = c.getContext('2d'), jobs = [];
+    c.width = Math.round(55660 * k); c.height = Math.round(64848 * k);
+    for (var j = Math.floor((WORLD - 8721044) / T); j <= Math.floor((WORLD - 8721044 + 64848) / T); j++)
+      for (var i = Math.floor((WORLD - 15546880) / T); i <= Math.floor((WORLD - 15546880 + 55660) / T); i++) jobs.push(new Promise(function (ok, no) {
+        var im = new Image(), a = Math.round((i * T - WORLD + 15546880) * k), b = Math.round((j * T - WORLD + 8721044) * k);
+        var e = Math.round(((i + 1) * T - WORLD + 15546880) * k), f = Math.round(((j + 1) * T - WORLD + 8721044) * k);
+        im.crossOrigin = 'anonymous';   // WebGL may only use pictures the server allows (Esri sends Access-Control-Allow-Origin: *)
+        im.onload = function () { g.drawImage(im, a, b, e - a, f - b); ok(); };
+        im.onerror = no;
+        im.src = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + j + '/' + i + '?token=' + ESRI;
+      }));
+    satPic = Promise.all(jobs).then(function () { return c; }, function (err) { satPic = null; throw err; });
+    return satPic;
+  }
+  $('sat3d').addEventListener('click', function () {   // like the 2D map's button; the label says what a click switches to
+    var b = this, on = b.getAttribute('aria-pressed') !== 'true';
+    if (!scene3) return;
+    b.disabled = true; if (on) b.textContent = 'Loading…';
+    (on ? satCanvas() : Promise.resolve(null)).then(function (c) {
+      scene3.setMap(c); b.setAttribute('aria-pressed', on); $('credit3d').hidden = !on;
+    }).catch(function () { on = !on; $('cap3d').textContent = 'The satellite picture could not be loaded.'; }).then(function () {
+      b.disabled = false; b.textContent = on ? 'Map' : 'Satellite';
+    });
+  });
   $('satMap').addEventListener('click', function () {   // the label says what a click switches to
     sat = !sat; this.textContent = sat ? 'Map' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = !sat; redraw();
   });
