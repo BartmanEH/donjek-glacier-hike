@@ -8,6 +8,14 @@
   // Photo viewer. Without JavaScript the thumbnails are plain links to the full photos.
   var viewer = $('viewer'), big = $('big'), set = [], at = 0, startX = null;
   if (!viewer.showModal) return;
+  // v1.21 (Bart, 2026-12-20: "put the chrono numbers in the photos title and details popup"): each gallery photo's number (the files are
+  // numbered in walking order) goes in front of its title, so the gallery, the viewer, the 3D card, the edit captions and History show it.
+  document.querySelectorAll('.shot').forEach(function (a) {
+    var m = a.getAttribute('href').match(/photos\/(\d+)\.jpg$/), sp = a.querySelector('span');
+    if (!m) return;
+    a.dataset.title = Number(m[1]) + '. ' + a.dataset.title;
+    if (sp) sp.textContent = a.dataset.title;
+  });
   function show(i) {
     at = (i + set.length) % set.length;
     var a = set[at];
@@ -133,15 +141,26 @@
   var ESRI = 'AAPTaAdOzvqq8fBZLUyrbIC8RIw..ZR8_Qe0C2gg8Vr8j7-5qvNUQxJFDQQbVxjajNlMMkFWRtXAwaFgTmxguaL7OxnfSh2WaABHVuR7wdXxnuAjbePHR_LUbzkW5ddysOfXDuzobyM1s4vU-weTftJ99HR8Yr_M_jpnKowKnBWUgZTr04FyaSM7ZMCTT6tT3xe1gdn2WpTcBGaSxcrBme94NzbPkwunf5G5LJY0Og5vzRWQ7B817pqirigU_mRDn7oKaW_rMPGVPkwWbAtUvf_2Tlg..AT1_MqAM2mV5';
   // BEFORE v1.10: topo first (sat = false), button "Map". WHY: Bart, 2026-12-20: "satellite default? and Topo instead of Map". NOW: satellite first, button "Topo".
   var sat = true, WORLD = 20037508.342787;
-  function esri(z, r) {
+  // v1.21, satellite years (Bart, 2026-12-20: "a year dropdown"). Esri's archive (Wayback) has 200 releases since 2014, but only a few pictures of
+  // this area: 2012 (Sep 2, one date, levels 14 and up), about 2000 (Landsat, 15 m, what the 2014 release shows up to level 13) and 2019, today's.
+  // Left out: the 2017 release, a cloudy patchwork of 2011 to 2016. All releases from 2020 on are the 2019 pictures.
+  var year = '2019', YEARS = { 2019: { min: 9, max: 17 }, 2012: { wayback: 10, min: 14, max: 17, gaps: true, east: 1856 }, 2000: { wayback: 10, min: 9, max: 13 } };
+  function none(yr, z, i) { var c = YEARS[yr].east; return c && (i >> (z - 14)) >= c; }   // level 14 columns from here east are missing
+  function tileUrl(yr, z, j, i) {
+    var w = YEARS[yr].wayback;
+    return w ? 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/' + w + '/' + z + '/' + j + '/' + i :
+      'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + j + '/' + i + '?token=' + ESRI;
+  }
+  function esri(yr, z, r) {
     var T = 2 * WORLD / Math.pow(2, z);
     function px(m) { return x + (m + 15546880) / 55660 * W * s; }   // metres to screen
     function py(n) { return y + (8721044 - n) / 64848 * H * s; }
     var m0 = -15546880 + Math.max(0, -x / s) / W * 55660, m1 = -15546880 + Math.min(W, (stage.clientWidth - x) / s) / W * 55660;
     var n0 = 8721044 - Math.max(0, -y / s) / H * 64848, n1 = 8721044 - Math.min(H, (stage.clientHeight - y) / s) / H * 64848;
     for (var j = Math.floor((WORLD - n0) / T); j <= Math.floor((WORLD - n1) / T); j++) for (var i = Math.floor((m0 + WORLD) / T); i <= Math.floor((m1 + WORLD) / T); i++) {
-      var key = 'e' + z + '/' + j + '/' + i, im = tiles.get(key);
-      if (!im) { im = new Image(); im.onload = redraw; im.src = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + j + '/' + i + '?token=' + ESRI; }
+      if (none(yr, z, i)) continue;
+      var key = 'e' + yr + '/' + z + '/' + j + '/' + i, im = tiles.get(key);
+      if (!im) { im = new Image(); im.onload = redraw; im.src = tileUrl(yr, z, j, i); }
       tiles.delete(key); tiles.set(key, im);
       if (!im.complete || !im.naturalWidth) continue;
       var a = Math.round(px(i * T - WORLD) * r), b = Math.round(py(WORLD - j * T) * r);
@@ -162,7 +181,14 @@
       // the Esri level whose pixels are at least as fine as the screen's (a map pixel is 11.596 m), a coarser one under it while loading
       var e = Math.max(9, Math.min(17, Math.ceil(Math.log2(s * r / 11.596 * 2 * WORLD / 256))));
       pen.save(); pen.beginPath(); pen.rect(x * r, y * r, W * s * r, H * s * r); pen.clip();
-      esri(Math.max(9, e - 3), r); esri(e, r);
+      var Y = YEARS[year], under = Math.max(Y.min, e - 3);
+      e = Math.min(e, Y.max);
+      if (Y.gaps && e < Y.min) pen.drawImage(satPicture().canvas, Math.round(x * r), Math.round(y * r), Math.round(W * s * r), Math.round(H * s * r));
+      else {
+        if (Y.gaps) esri('2000', 13, r);      // 2012 has no picture along the east edge
+        if (under < e) esri(year, under, r);
+        esri(year, e, r);
+      }
       pen.restore();
     } else for (var k = 0; k <= z; k++) level(k, r, k === 0 || k === z);
     tiles.forEach(function (im, key) { if (tiles.size > 160 && key[0] !== '0') tiles.delete(key); });
@@ -332,44 +358,66 @@
   $('zoomIn').addEventListener('click', function () { middle(1.7); });
   $('zoomOut').addEventListener('click', function () { middle(1 / 1.7); });
   $('mapClose').addEventListener('click', function () { mv.close(); });
-  // The satellite picture for the 3D view (v1.9): Esri tiles over the map's frame stitched into one canvas, made once.
+  // The satellite picture for the 3D view (v1.9): Esri tiles over the map's frame stitched into one canvas.
   // BEFORE v1.12: always level 13 (about 10 m a pixel, 2900 x 3400 px, 168 tiles). WHY: Bart, 2026-12-20: "more detail, try the max detail available".
   // NOW: level 14 (about 5 m, 5900 x 6900 px, about 650 tiles) where the GPU takes 8192 px textures and the browser such a canvas (not
   // iPhone/iPad: Safari caps a canvas at 16.7 million pixels), else 13. Esri's finest, 17 (1.2 m), would need a 94000 px texture.
-  var satPic = null;
+  // v1.21: one picture per year; only the latest is kept (the big ones take 160 MB). The 2D map uses 2012's when zoomed out.
+  var satPic = null, satMax = 0;
   function satLevel() {
+    if (satMax) return satMax;
     var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)), max = 0;
     try { var gl = document.createElement('canvas').getContext('webgl2'), lose = gl.getExtension('WEBGL_lose_context'); max = gl.getParameter(gl.MAX_TEXTURE_SIZE); if (lose) lose.loseContext(); } catch (e) { /* level 13 */ }
-    return !ios && max >= 8192 ? 14 : 13;
+    satMax = !ios && max >= 8192 ? 14 : 13;
+    return satMax;
   }
-  function satCanvas() {
-    if (satPic) return satPic;
-    var z = satLevel(), T = 2 * WORLD / Math.pow(2, z), k = 256 / T, c = document.createElement('canvas'), g = c.getContext('2d'), jobs = [];
+  function satPicture() {      // {year, canvas (fills up as tiles arrive), done (promise of the finished canvas)}
+    if (satPic && satPic.year === year) return satPic;
+    var size = 2 * WORLD / Math.pow(2, Math.min(satLevel(), YEARS[year].max)), k = 256 / size, c = document.createElement('canvas'), g = c.getContext('2d'), mine;
     c.width = Math.round(55660 * k); c.height = Math.round(64848 * k);
-    for (var j = Math.floor((WORLD - 8721044) / T); j <= Math.floor((WORLD - 8721044 + 64848) / T); j++)
-      for (var i = Math.floor((WORLD - 15546880) / T); i <= Math.floor((WORLD - 15546880 + 55660) / T); i++) jobs.push(new Promise(function (ok, no) {
-        var im = new Image(), a = Math.round((i * T - WORLD + 15546880) * k), b = Math.round((j * T - WORLD + 8721044) * k);
-        var e = Math.round(((i + 1) * T - WORLD + 15546880) * k), f = Math.round(((j + 1) * T - WORLD + 8721044) * k);
-        im.crossOrigin = 'anonymous';   // WebGL may only use pictures the server allows (Esri sends Access-Control-Allow-Origin: *)
-        im.onload = function () { g.drawImage(im, a, b, e - a, f - b); ok(); };
-        im.onerror = no;
-        im.src = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + j + '/' + i + '?token=' + ESRI;
-      }));
-    satPic = Promise.all(jobs).then(function () { return c; }, function (err) { satPic = null; throw err; });
-    return satPic;
+    function lay(yr, z) {
+      var T = 2 * WORLD / Math.pow(2, z), jobs = [], missing = 0;
+      for (var j = Math.floor((WORLD - 8721044) / T); j <= Math.floor((WORLD - 8721044 + 64848) / T); j++)
+        for (var i = Math.floor((WORLD - 15546880) / T); i <= Math.floor((WORLD - 15546880 + 55660) / T); i++) if (!none(yr, z, i)) jobs.push(new Promise(function (ok, no) {
+          var im = new Image(), a = Math.round((i * T - WORLD + 15546880) * k), b = Math.round((j * T - WORLD + 8721044) * k);
+          var e = Math.round(((i + 1) * T - WORLD + 15546880) * k), f = Math.round(((j + 1) * T - WORLD + 8721044) * k);
+          im.crossOrigin = 'anonymous';   // WebGL may only use pictures the server allows (Esri sends Access-Control-Allow-Origin: *)
+          im.onload = function () { if (satPic === mine) { g.drawImage(im, a, b, e - a, f - b); if (mv.open) redraw(); } ok(); };
+          im.onerror = function () { missing++; if (YEARS[yr].gaps && missing < 100) ok(); else no(); };
+          im.src = tileUrl(yr, z, j, i);
+        }));
+      return Promise.all(jobs);
+    }
+    var y0 = YEARS[year], z0 = y0.gaps ? y0.min : Math.min(satLevel(), y0.max);
+    satPic = mine = { year: year, canvas: c };
+    mine.done = (y0.gaps ? lay('2000', 12) : Promise.resolve()).then(function () { return lay(mine.year, z0); })
+      .then(function () { return c; }, function (err) { if (satPic === mine) satPic = null; throw err; });
+    mine.done.catch(function () { /* whoever waits for it says so */ });
+    return mine;
   }
-  $('sat3d').addEventListener('click', function () {   // like the 2D map's button; the label says what a click switches to
-    var b = this, on = b.getAttribute('aria-pressed') !== 'true';
+  var sat3Year = null;      // the year now on the terrain
+  function show3(on) {      // the label says what a click switches to
+    var b = $('sat3d'), want = year;
     if (!scene3) return;
-    b.disabled = true; if (on) b.textContent = 'Loading…';
-    (on ? satCanvas() : Promise.resolve(null)).then(function (c) {
-      scene3.setMap(c); b.setAttribute('aria-pressed', on); $('credit3d').hidden = !on;
-    }).catch(function () { on = !on; $('cap3d').textContent = 'The satellite picture could not be loaded.'; }).then(function () {
-      b.disabled = false; b.textContent = on ? 'Topo' : 'Satellite';
+    b.disabled = $('year3d').disabled = true; if (on) b.textContent = 'Loading…';
+    (on ? satPicture().done : Promise.resolve(null)).then(function (c) {
+      scene3.setMap(c); sat3Year = on ? want : null; b.setAttribute('aria-pressed', on); $('credit3d').hidden = $('year3d').hidden = !on;
+    }).catch(function () { on = sat3Year !== null; $('cap3d').textContent = 'The satellite picture could not be loaded.'; }).then(function () {
+      b.disabled = $('year3d').disabled = false; b.textContent = on ? 'Topo' : 'Satellite';
+      if (on && sat3Year && sat3Year !== year) setYear(sat3Year);      // a year that failed: back to the one shown
     });
-  });
+  }
+  $('sat3d').addEventListener('click', function () { show3(this.getAttribute('aria-pressed') !== 'true'); });
   $('satMap').addEventListener('click', function () {   // the label says what a click switches to
-    sat = !sat; this.textContent = sat ? 'Topo' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = !sat; redraw();
+    sat = !sat; this.textContent = sat ? 'Topo' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = $('yearMap').hidden = !sat; redraw();
+  });
+  function setYear(y) { year = $('yearMap').value = $('year3d').value = y; }
+  ['yearMap', 'year3d'].forEach(function (id) {
+    var pickYear = $(id);
+    // the browser may restore an old choice on reload; the pictures always start at 2019
+    pickYear.value = year;
+    ['pointerdown', 'pointerup', 'dblclick', 'wheel', 'keydown'].forEach(function (n) { pickYear.addEventListener(n, function (e) { e.stopPropagation(); }); });   // not a drag or key of the map under it
+    pickYear.addEventListener('change', function () { setYear(this.value); if (v3.open) show3(true); else redraw(); });
   });
   mv.addEventListener('keydown', function (e) {
     var k = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
@@ -382,15 +430,15 @@
   var v3 = $('view3d'), scene3 = null, hint3 = $('cap3d').textContent;
   $('open3d').addEventListener('click', function () {
     v3.showModal();
-    if (scene3) { scene3.resume(); return; }
+    if (scene3) { scene3.resume(); if (sat3Year && sat3Year !== year) show3(true); return; }
     $('cap3d').textContent = 'Loading the mountains…';
-    satCanvas().catch(function () { /* the 3D view stays on topo */ });   // v1.10: satellite is the default, so fetch it alongside
+    satPicture();   // v1.10: satellite is the default, so fetch it alongside
     Promise.all([import('./view3d.js'), getRoute()]).then(function (a) {
       route = a[1];
       return a[0].create($('stage3d'), a[1], sign, a[1].photos);
     }).then(function (v) {
       scene3 = v;
-      $('sat3d').click();   // v1.10: switch to satellite (ready or nearly, fetched alongside)
+      show3(true);   // v1.10: switch to satellite (ready or nearly, fetched alongside)
       $('cap3d').textContent = hint3;
       if (v3.open) v.resume();
       v.setPause(pauseOn ? pauseSec : 0);
@@ -591,7 +639,8 @@
       place();
     }
     buttons();
-    say((/(\d+)\.jpg$/.test(photo.photo) ? 'Photo ' + Number(RegExp.$1) : 'Panorama') + ', ' + photo.title + ': tap its right place on the trail');
+    // BEFORE v1.21: "Photo 26, <title>"; the title now starts with the number itself. Panoramas keep their word.
+    say((/(\d+)\.jpg$/.test(photo.photo) ? '' : 'Panorama, ') + photo.title + ': tap its right place on the trail');
   }
   function editTap(hit, find) {
     if (hit && hit !== picked) { pick(hit); return; }

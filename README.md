@@ -81,5 +81,11 @@ v1.18: in edit mode the map's and the 3D view's Close button says "Done" and lea
 v1.19: Done reopens the same view (3D or map) in normal mode (`?view=3d|map`) instead of dropping you on the page.
 v1.20: photos within 200 m of each other in the 3D view stand side by side on one pole (before: only the first got a flag, the others
 only through the viewer's arrows; Bart's two "Crossing Chert Creek" photos, 26 and 27, showed as one).
+v1.21: photo numbers in front of the titles everywhere (added by `site.js` from the file name; the panoramas have none).
+Satellite year picker on both maps (`YEARS` in `site.js`): 2019 (today's Esri picture), 2012 (2012-09-02, 0.5 m; nothing along the east edge, filled with
+the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal date, 1999-01-15). The two old ones come from Esri's archive, World
+Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
+cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
+(`img/terrain/heights.bin`), so any picture can be laid over them.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

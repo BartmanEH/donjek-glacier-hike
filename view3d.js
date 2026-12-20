@@ -310,6 +310,7 @@ export async function create(stage, route, sign, photos) {
     resume() { size(); if (!running) { running = true; frame(); } },
     pause() { if (flying) fly(false); running = false; },
     setMap(canvas) {   // a canvas: satellite on the terrain; null: back to the topo map
+      if (canvas && satTex && satTex.image !== canvas) { satTex.dispose(); satTex = null; }   // v1.21: another year
       if (canvas && !satTex) satTex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, anisotropy: tex.anisotropy });
       landMat.map = canvas ? satTex : tex; landMat.needsUpdate = true; dirty = true;
     },

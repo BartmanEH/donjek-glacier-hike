@@ -122,12 +122,15 @@ li { margin-bottom: 4px; }
 .pausebox button { flex: 1; min-width: 0; }
 /* BEFORE v1.14: the browser's own chevron, tight against the right edge. WHY: Bart, 2026-12-20: "the dropdown chevron is too tight to right".
    NOW: our own yellow chevron, 7 px in from the edge. */
-.pausebox select { width: 56px; height: 44px; padding: 0 19px 0 7px; -webkit-appearance: none; appearance: none; color: var(--yellow); border: 1px solid var(--yellow); border-radius: 0;
+.pausebox select, .year { width: 56px; height: 44px; padding: 0 19px 0 7px; -webkit-appearance: none; appearance: none; color: var(--yellow); border: 1px solid var(--yellow); border-radius: 0;
   background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffef4f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center / 10px 6px;
   font: 17px Basic, system-ui, sans-serif; cursor: pointer; }
-.pausebox select:disabled { opacity: .45; cursor: default; }
+.pausebox select:disabled, .year:disabled { opacity: .45; cursor: default; }
 #pauses[aria-pressed="true"] { background: var(--yellow); color: var(--panel); }
 #credit, #credit3d { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; background: rgba(0,0,0,.6); color: #ccc; font: 11px system-ui, sans-serif; text-align: center; pointer-events: none; }
+/* satellite year, on the map's top left corner (v1.21) */
+.year { position: absolute; left: 10px; top: 10px; z-index: 1; width: auto; padding: 0 24px 0 10px; }
+.year[hidden] { display: none; }
 #credit[hidden], #credit3d[hidden] { display: none; }
 .ctl[hidden] { display: none; }
 .box { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; background: var(--panel); color: var(--text); border: 1px solid var(--yellow); }
