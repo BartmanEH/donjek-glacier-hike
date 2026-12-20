@@ -1,7 +1,7 @@
 """Draws img/map-canada.svg and img/map-yukon.svg. Run: python3 tools/make_maps.py ne_50m_admin_1_states_provinces.geojson
 (Natural Earth 1:50m, public domain, github.com/nvkelso/natural-earth-vector, geojson/). Not needed to serve the site.
 kluane.geojson: the National Park and National Park Reserve, from the Government of Canada's CLSS Administrative Boundaries
-map service (National Parks legislative boundaries, simplified to about 300 m), Open Government Licence - Canada."""
+map service (National Parks legislative boundaries, simplified to about 300 m)."""
 
 import json,math,os
 import sys
@@ -42,7 +42,7 @@ def draw(feats,proj,dot,r,out,title):
     park=f'<path fill="#2E7D32" stroke="#2E7D32" stroke-width="1" stroke-linejoin="round" d="{d}"/>\n'
     x,y=T(proj(*dot))
     spot=f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="#d32f2f" stroke="#000" stroke-width="{r/4:g}"/>\n' if r else ''
-    svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="{title}">\n<!-- Outlines: Natural Earth 1:50m (public domain). Kluane: Government of Canada, Open Government Licence - Canada. Lambert conformal conic. -->\n<g stroke="#000" stroke-width="1.5" stroke-linejoin="round" fill-rule="evenodd">\n{body}</g>\n{park}{spot}</svg>\n'
+    svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="{title}">\n<!-- Outlines: Natural Earth 1:50m (public domain). Kluane: Government of Canada. Lambert conformal conic. -->\n<g stroke="#000" stroke-width="1.5" stroke-linejoin="round" fill-rule="evenodd">\n{body}</g>\n{park}{spot}</svg>\n'
     open(P+out,'w').write(svg);print(out,len(svg),round(x),round(y))
 dot=(-139.4,61.25) # centre of the hiked loop
 draw(F,lcc(49,77,-95),dot,0,'map-canada.svg','Canada with Yukon in yellow and Kluane National Park in green')

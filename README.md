@@ -13,9 +13,7 @@ forms); the panoramas' white stitching edges are black; three caption typos fixe
 the camp spot table and two details (rocks fell twice; the sheep was along Duke River). Bump `#version` in the footer with each change.
 
 v1.3: the Yukon GIF became two SVG maps, drawn by `tools/make_maps.py` from Natural Earth outlines. The green
-shape is the National Park plus the Park Reserve (`tools/kluane.geojson`, Open Government Licence - Canada.
-Bart didn't want the credit line on the page: it is the Yukon map's hover text, a comment in both SVGs, and here:
-"Contains information licensed under the Open Government Licence – Canada",
-https://open.canada.ca/en/open-government-licence-canada); the red dot is the centre of our loop.
+shape is the National Park plus the Park Reserve (`tools/kluane.geojson`, from the
+Government of Canada map service); the red dot is the centre of our loop.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`
