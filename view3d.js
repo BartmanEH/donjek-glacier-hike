@@ -138,15 +138,23 @@ export async function create(stage, route, sign, photos) {
   const pins = [], pinPoles = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#111' }));
   pinPoles.frustumCulled = false; scene.add(pinPoles);
   const setPins = () => {
-   pins.splice(0).forEach(n => [n.dotPin, n.pic].forEach(sp => {
+   pins.splice(0).forEach(n => (n.camp ? [n.pic] : [n.dotPin, n.pic]).forEach(sp => {
      scene.remove(sp); sp.material.map.dispose(); sp.material.dispose();
      flags.splice(flags.findIndex(f => f[0] === sp), 1);
    }));
-   campSigns.forEach(sp => { sp.userData.photo = null; });
+   campSigns.forEach(sp => { sp.userData.photo = null; sp.visible = true; });
    sortStops(); poles.length = 0;
    stops.forEach(s => {
-    if (s.camp) { if (s.photo) campSigns[s.camp - 1].userData.photo = s.photo; return; }
-    const p = path[s.i], l = pins[pins.length - 1];
+    if (s.camp) {
+      // v1.7 BEFORE: a camp's photo only showed in the corner card or on a click. NOW: close by, the photo stands on the pole with the sign on its top edge.
+      if (!s.photo) return;
+      const sp = campSigns[s.camp - 1], pic = flag(route.camps[s.camp - 1], 0.35, 78, 68, () => {});
+      pic.visible = false; pic.renderOrder = 3;
+      sp.userData.photo = pic.userData.photo = s.photo;
+      pins.push({ p: path[s.i], dotPin: sp, pic, thumb: s.photo.thumb, loaded: false, camp: s.camp });
+      return;
+    }
+    const p = path[s.i], l = pins.filter(n => !n.camp).pop();
     if (l && Math.hypot(p[0] - l.p[0], p[1] - l.p[1]) < 0.2) return;      // one flag per place; the viewer's arrows reach the others
     const spot = toMap(p);
     const dotPin = flag(spot, 0.12, 22, 18, (g, x, y) => {                // from afar: a small camera
@@ -170,12 +178,14 @@ export async function create(stage, route, sign, photos) {
       const im = new Image();
       im.onload = () => {
         const c = n.pic.material.map.image, g = c.getContext('2d');
-        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 7, 7, c.width - 14, c.height - 14);
+        g.setTransform(1, 0, 0, 1, 0, 0); const top = c.height - 162;      // 162 = 54 x 3, the photo; a camp has its sign above
+        g.fillStyle = '#fff'; g.fillRect(0, top, c.width, 162); g.drawImage(im, 7, top + 7, c.width - 14, 148);
+        if (n.camp) { g.scale(3, 3); sign(g, n.camp, 39, 14); }
         n.pic.material.map.needsUpdate = true; n.ready = true; dirty = true;
       };
       im.src = n.thumb;
     }
-    n.pic.visible = close && !!n.ready; n.dotPin.visible = !n.pic.visible && far;
+    n.pic.visible = close && !!n.ready; n.dotPin.visible = !n.pic.visible && (far || !!n.camp);
   });
 
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64;

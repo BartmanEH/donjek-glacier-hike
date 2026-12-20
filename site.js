@@ -65,9 +65,16 @@
   });
   label();
 
-  var routeFile = null;
+  var EDIT = /[?&]edit\b/.test(location.search), routeFile = null;
   function getRoute() {
-    if (!routeFile) routeFile = fetch('img/route.json').then(function (a) { if (!a.ok) throw new Error(a.status); return a.json(); });
+    if (!routeFile) routeFile = fetch('img/route.json').then(function (a) { if (!a.ok) throw new Error(a.status); return a.json(); }).then(function (d) {
+      d.photos.forEach(function (p) {          // titles and pictures come from the gallery, so they are kept in one place
+        p.shot = document.querySelector('.shot[href="' + p.photo + '"]');
+        p.thumb = p.shot.querySelector('img').src; p.title = p.shot.dataset.title;
+      });
+      if (EDIT) loadMoves(d.photos);
+      return d;
+    });
     routeFile.catch(function () { routeFile = null; });
     return routeFile;
   }
@@ -128,9 +135,76 @@
     });
     pen.strokeStyle = 'rgba(255,255,255,.8)'; pen.lineWidth = 5; pen.stroke();
     pen.strokeStyle = '#d60000'; pen.lineWidth = 2.5; pen.stroke();
+    photos();
     route.camps.forEach(function (p, i) { sign(pen, i + 1, x + p[0] * s, y + p[1] * s); });
     sign(pen, 0, x + route.car[0] * s, y + route.car[1] * s);
   }
+  // Photos on the map, at the same places as in the 3D view. Zoomed out: camera icons. Zoomed in: each photo takes the first free
+  // spot around its place, so more of them open up the closer you get. Places that fall together share one icon.
+  var thumbs = new Map(), hits = [], SPOTS = [[0, -48], [64, -34], [-64, -34], [64, 36], [-64, 36], [0, 48], [0, -108], [92, 0], [-92, 0]];
+  function onTrail(p) {      // the nearest point of the track, worked out once per place
+    if (p.from !== p.at) {
+      var best = Infinity;
+      p.from = p.at;
+      route.track.forEach(function (seg) { seg.forEach(function (q) { var d = Math.hypot(q[0] - p.at[0], q[1] - p.at[1]); if (d < best) { best = d; p.spot = q; } }); });
+    }
+    return p.spot;
+  }
+  function photos() {
+    var busy = [], clash = function (a) { return busy.some(function (b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }); };
+    hits = [];
+    route.camps.forEach(function (p) { var a = x + p[0] * s, b = y + p[1] * s; busy.push([a - 22, b - 14, a + 22, b + 14]); });
+    busy.push([x + route.car[0] * s - 17, y + route.car[1] * s - 17, x + route.car[0] * s + 17, y + route.car[1] * s + 17]);
+    // camps first, so their photo always gets the best spot
+    route.photos.slice().sort(function (p, q) { return (q.camp ? 1 : 0) - (p.camp ? 1 : 0); }).forEach(function (p) {
+      var c = p.camp ? route.camps[p.camp - 1] : onTrail(p), a = x + c[0] * s, b = y + c[1] * s, at = null, im = thumbs.get(p.thumb);
+      if (s > 0.35) {
+        for (var i = 0; i < SPOTS.length && !at; i++) {
+          var q = [a + SPOTS[i][0] - 39, b + SPOTS[i][1] - 27, a + SPOTS[i][0] + 39, b + SPOTS[i][1] + 27];
+          if (!clash([q[0] - 3, q[1] - 3, q[2] + 3, q[3] + 3])) at = q;
+        }
+      }
+      if (at) {
+        busy.push(at);
+        if (at[2] < 0 || at[3] < 0 || at[0] > stage.clientWidth || at[1] > stage.clientHeight) return;      // off the screen: don't load it
+        if (!im) { im = new Image(); im.onload = redraw; im.src = p.thumb; thumbs.set(p.thumb, im); }
+        pen.strokeStyle = '#111'; pen.lineWidth = 1.5;
+        pen.beginPath(); pen.moveTo(a, b); pen.lineTo((at[0] + at[2]) / 2, (at[1] + at[3]) / 2); pen.stroke();
+        if (!p.camp) { pen.fillStyle = '#fff'; pen.beginPath(); pen.arc(a, b, 3.5, 0, 7); pen.fill(); pen.stroke(); }
+        hits.push({ box: at, photo: p, im: im });
+      } else if (!p.camp) {
+        var t = [a - 10, b - 9, a + 10, b + 9];
+        if (clash(t)) return;
+        busy.push(t); hits.push({ box: t, photo: p });
+      }
+    });
+    hits.forEach(function (k) {
+      var q = k.box, a = (q[0] + q[2]) / 2, b = (q[1] + q[3]) / 2;
+      if (k.im) {
+        pen.fillStyle = '#fff'; pen.fillRect(q[0], q[1], 78, 54);
+        if (k.im.complete && k.im.naturalWidth) pen.drawImage(k.im, q[0] + 2, q[1] + 2, 74, 50);
+        return;
+      }
+      pen.fillStyle = '#fff'; pen.strokeStyle = '#000'; pen.lineWidth = 1.5;
+      pen.beginPath(); pen.roundRect(a - 9, b - 5, 18, 12, 2.5); pen.rect(a - 4, b - 8, 8, 3); pen.stroke(); pen.fill();
+      pen.fillStyle = '#000'; pen.beginPath(); pen.arc(a, b + 1, 3.2, 0, 7); pen.fill();
+    });
+    route.photos.forEach(function (p) {      // a camp sign opens its photo too
+      if (p.camp) { var c = route.camps[p.camp - 1], a = x + c[0] * s, b = y + c[1] * s; hits.push({ box: [a - 20, b - 12, a + 20, b + 12], photo: p }); }
+    });
+  }
+  function photoAt(e) {
+    var b = stage.getBoundingClientRect(), a = e.clientX - b.left, c = e.clientY - b.top;
+    var k = hits.find(function (q) { return a > q.box[0] - 4 && a < q.box[2] + 4 && c > q.box[1] - 4 && c < q.box[3] + 4; });
+    return k && k.photo;
+  }
+  var press = null;
+  stage.addEventListener('pointerdown', function (e) { press = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  stage.addEventListener('click', function (e) {
+    var p = press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6 && photoAt(e);
+    if (p) p.shot.click();
+  });
+  stage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && !e.buttons) stage.style.cursor = photoAt(e) ? 'pointer' : ''; });
   function place() {
     var w = stage.clientWidth, h = stage.clientHeight;
     x = W * s <= w ? (w - W * s) / 2 : Math.min(0, Math.max(w - W * s, x));
@@ -208,11 +282,6 @@
     if (scene3) { scene3.resume(); return; }
     $('cap3d').textContent = 'Loading the mountains…';
     Promise.all([import('./view3d.js'), getRoute()]).then(function (a) { 
-      a[1].photos.forEach(function (p) {
-        var shot = document.querySelector('.shot[href="' + p.photo + '"]');
-        p.shot = shot; p.thumb = shot.querySelector('img').src; p.title = shot.dataset.title;
-      });
-      if (EDIT) loadMoves(a[1].photos);
       return a[0].create($('stage3d'), a[1], sign, a[1].photos);
     }).then(function (v) {
       scene3 = v;
@@ -304,7 +373,7 @@
 
   // Edit mode, only with ?edit in the address: tap a photo flag, then tap its right place on the trail. The moves are kept on this
   // device; "Send changes" gives the list, which goes into tools/photos.json by hand (see README).
-  var EDIT = /[?&]edit\b/.test(location.search), picked = null, all = [], moves = {};
+  var picked = null, all = [], moves = {};
   function say(t) { $('cap3d').textContent = t || 'Tap a photo, then tap its right place on the trail. ' + Object.keys(moves).length + ' moved.'; }
   function saveMoves() { try { localStorage.setItem('photoMoves', JSON.stringify(moves)); } catch (e) { /* private mode: kept until the page closes */ } }
   function loadMoves(list) {

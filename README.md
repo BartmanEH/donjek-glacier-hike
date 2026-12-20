@@ -41,4 +41,7 @@ v1.6:
   (file, day, latitude, longitude). Moves stay on that device; to make them permanent put them in `tools/photos.json` (`day`, `at`,
   and remove `camp` if it has one), run `tools/make_topo.py`, publish.
 
+v1.7: camp photos stand on the camp flags in the 3D view (close by: photo with the tent sign on its top edge).
+The zoomable map shows the photos at the same places (`photos()` in `site.js`): camera icons, opening up to thumbnails as you zoom in.
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`
