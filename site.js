@@ -122,7 +122,8 @@
   // The key is a "private application" key, so Esri can't limit it to this site; it may only read basemaps and the account has
   // no billing, so a copied key can at worst use up the month's free tiles. It expires about 2027-12-20 (see README).
   var ESRI = 'AAPTaAdOzvqq8fBZLUyrbIC8RIw..ZR8_Qe0C2gg8Vr8j7-5qvNUQxJFDQQbVxjajNlMMkFWRtXAwaFgTmxguaL7OxnfSh2WaABHVuR7wdXxnuAjbePHR_LUbzkW5ddysOfXDuzobyM1s4vU-weTftJ99HR8Yr_M_jpnKowKnBWUgZTr04FyaSM7ZMCTT6tT3xe1gdn2WpTcBGaSxcrBme94NzbPkwunf5G5LJY0Og5vzRWQ7B817pqirigU_mRDn7oKaW_rMPGVPkwWbAtUvf_2Tlg..AT1_MqAM2mV5';
-  var sat = false, WORLD = 20037508.342787;
+  // BEFORE v1.10: topo first (sat = false), button "Map". WHY: Bart, 2026-12-20: "satellite default? and Topo instead of Map". NOW: satellite first, button "Topo".
+  var sat = true, WORLD = 20037508.342787;
   function esri(z, r) {
     var T = 2 * WORLD / Math.pow(2, z);
     function px(m) { return x + (m + 15546880) / 55660 * W * s; }   // metres to screen
@@ -347,11 +348,11 @@
     (on ? satCanvas() : Promise.resolve(null)).then(function (c) {
       scene3.setMap(c); b.setAttribute('aria-pressed', on); $('credit3d').hidden = !on;
     }).catch(function () { on = !on; $('cap3d').textContent = 'The satellite picture could not be loaded.'; }).then(function () {
-      b.disabled = false; b.textContent = on ? 'Map' : 'Satellite';
+      b.disabled = false; b.textContent = on ? 'Topo' : 'Satellite';
     });
   });
   $('satMap').addEventListener('click', function () {   // the label says what a click switches to
-    sat = !sat; this.textContent = sat ? 'Map' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = !sat; redraw();
+    sat = !sat; this.textContent = sat ? 'Topo' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = !sat; redraw();
   });
   mv.addEventListener('keydown', function (e) {
     var k = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
@@ -366,11 +367,13 @@
     v3.showModal();
     if (scene3) { scene3.resume(); return; }
     $('cap3d').textContent = 'Loading the mountains…';
+    satCanvas().catch(function () { /* the 3D view stays on topo */ });   // v1.10: satellite is the default, so fetch it alongside
     Promise.all([import('./view3d.js'), getRoute()]).then(function (a) {
       route = a[1];
       return a[0].create($('stage3d'), a[1], sign, a[1].photos);
     }).then(function (v) {
       scene3 = v;
+      $('sat3d').click();   // v1.10: switch to satellite (ready or nearly, fetched alongside)
       $('cap3d').textContent = hint3;
       if (v3.open) v.resume();
       v.onFlight(onFlight, onPhoto);
