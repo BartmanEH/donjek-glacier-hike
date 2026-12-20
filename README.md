@@ -63,4 +63,8 @@ The 3D view fetches the satellite picture while the mountains load, then switche
 v1.11: pauses in the flight are a setting: the "Pause 3 s" button (flight row: Slower, Fly the trail, Pause, Faster) cycles No pauses, 1, 2, 3, 5,
 10 s; it pauses at every camp AND photo (before: 3 s at camps only), starts at 3 s and is remembered on the device (localStorage `pauseSec`).
 
+v1.12: sharper 3D satellite: `satLevel()` picks Esri level 14 (about 5 m a pixel, one 5900 x 6900 px texture, about 650 tiles) where the GPU takes
+8192 px textures and it isn't an iPhone/iPad (Safari caps a canvas at 16.7 million pixels); else level 13 (about 10 m). The source here is WorldView-2,
+2019-09-08, 0.5 m, which Esri serves at 1.2 m (level 17, what the 2D map shows close up); level 17 in 3D would need tiles loaded near the camera.
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

@@ -323,11 +323,19 @@
   $('zoomIn').addEventListener('click', function () { middle(1.7); });
   $('zoomOut').addEventListener('click', function () { middle(1 / 1.7); });
   $('mapClose').addEventListener('click', function () { mv.close(); });
-  // The satellite picture for the 3D view (v1.9): Esri level 13 over the map's frame (about 2900 x 3400 px, 168 tiles), made once.
+  // The satellite picture for the 3D view (v1.9): Esri tiles over the map's frame stitched into one canvas, made once.
+  // BEFORE v1.12: always level 13 (about 10 m a pixel, 2900 x 3400 px, 168 tiles). WHY: Bart, 2026-12-20: "more detail, try the max detail available".
+  // NOW: level 14 (about 5 m, 5900 x 6900 px, about 650 tiles) where the GPU takes 8192 px textures and the browser such a canvas (not
+  // iPhone/iPad: Safari caps a canvas at 16.7 million pixels), else 13. Esri's finest, 17 (1.2 m), would need a 94000 px texture.
   var satPic = null;
+  function satLevel() {
+    var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)), max = 0;
+    try { var gl = document.createElement('canvas').getContext('webgl2'), lose = gl.getExtension('WEBGL_lose_context'); max = gl.getParameter(gl.MAX_TEXTURE_SIZE); if (lose) lose.loseContext(); } catch (e) { /* level 13 */ }
+    return !ios && max >= 8192 ? 14 : 13;
+  }
   function satCanvas() {
     if (satPic) return satPic;
-    var z = 13, T = 2 * WORLD / 8192, k = 256 / T, c = document.createElement('canvas'), g = c.getContext('2d'), jobs = [];
+    var z = satLevel(), T = 2 * WORLD / Math.pow(2, z), k = 256 / T, c = document.createElement('canvas'), g = c.getContext('2d'), jobs = [];
     c.width = Math.round(55660 * k); c.height = Math.round(64848 * k);
     for (var j = Math.floor((WORLD - 8721044) / T); j <= Math.floor((WORLD - 8721044 + 64848) / T); j++)
       for (var i = Math.floor((WORLD - 15546880) / T); i <= Math.floor((WORLD - 15546880 + 55660) / T); i++) jobs.push(new Promise(function (ok, no) {
