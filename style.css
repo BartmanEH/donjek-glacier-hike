@@ -43,6 +43,13 @@ dl div { display: flex; justify-content: space-between; gap: 12px; border-bottom
 dd { margin: 0; white-space: nowrap; }
 ol { margin: 8px 0 0; padding-left: 24px; }
 li { margin-bottom: 4px; }
+/* v1.2: camp spots, from the innoengserv.com Kluane page. A table on wide screens, cards on phones. */
+.camps { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+.camps th, .camps td { text-align: left; vertical-align: top; font-weight: 400; padding: 7px 16px 7px 0; border-bottom: 1px solid var(--line); }
+.camps th:last-child, .camps td:last-child { padding-right: 0; }
+.camps thead th { color: var(--grey); font-size: 14px; }
+.camps tbody th { color: var(--yellow); }
+.pos, .alt { white-space: nowrap; }
 .unesco { display: flex; gap: 24px; align-items: center; }
 .unesco p { margin: 0; }
 .badges { display: flex; gap: 12px; flex: none; }
@@ -85,6 +92,11 @@ li { margin-bottom: 4px; }
   nav { order: 3; width: 100%; justify-content: space-between; margin-top: 8px; }
   .hero { min-height: calc(100vh - 100px); min-height: calc(100svh - 100px); background-position: 47% 75%; }
   .split { grid-template-columns: 1fr; }
+  .camps, .camps tbody { display: block; }
+  .camps thead { display: none; }
+  .camps tr { display: grid; grid-template-columns: 30px 1fr auto; column-gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .camps th, .camps td { border: 0; padding: 0; }
+  .camps .note-text { grid-column: 1 / -1; margin-top: 4px; }
   .unesco { flex-direction: column; }
   .grid { grid-template-columns: repeat(3, 1fr); }
   .links { grid-template-columns: 1fr 1fr; }

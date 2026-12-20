@@ -31,6 +31,11 @@
   }
   wire(Array.from(document.querySelectorAll('.shot')), true);
   wire(Array.from(document.querySelectorAll('.zoom')), false);
+  // "See photo" links in the camp notes open that photo in the gallery viewer.
+  document.querySelectorAll('.see').forEach(function (a) {
+    var shot = document.querySelector('.shot[href="' + a.getAttribute('href') + '"]');
+    if (shot) a.addEventListener('click', function (e) { e.preventDefault(); shot.click(); });
+  });
   $('prev').addEventListener('click', function () { show(at - 1); });
   $('next').addEventListener('click', function () { show(at + 1); });
   $('close').addEventListener('click', function () { viewer.close(); });

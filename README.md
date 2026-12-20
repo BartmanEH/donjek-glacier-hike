@@ -9,6 +9,7 @@ https://bartmaneh.github.io/donjek-glacier-hike/ (linked from both innoengserv.c
 - `img/photos`, `img/thumbs`: the 42 gallery pictures in the Wix order. 41 and 42 are the panoramas (full versions: `img/panorama-*.jpg`).
 
 Changed from the Wix site: five pages became one; the contact form became four profile links with icons (v1.1) (Pages can't receive
-forms); the panoramas' white stitching edges are black; three caption typos fixed. Bump `#version` in the footer with each change.
+forms); the panoramas' white stitching edges are black; three caption typos fixed. Added in v1.2 from innoengserv.com `kluane/kluane.htm`:
+the camp spot table and two details (rocks fell twice; the sheep was along Duke River). Bump `#version` in the footer with each change.
 
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`
