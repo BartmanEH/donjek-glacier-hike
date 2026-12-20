@@ -413,7 +413,7 @@
     flight = f;
     $('fly').textContent = f.flying ? 'Pause' : f.started && f.at < 0.999 ? 'Continue' : 'Fly the trail';
     $('slower').disabled = f.speed <= 0.25; $('faster').disabled = f.speed >= 8;
-    $('in3d').disabled = $('out3d').disabled = f.flying;
+    // BEFORE v1.15: + and - were disabled while flying. NOW: they move the chase camera nearer or further back (Bart, 2026-12-20).
     if (f.started && !(EDIT && !f.flying)) {
       var from = f.leg ? 'camp ' + f.leg : 'the car', to = f.leg < 8 ? 'camp ' + (f.leg + 1) : 'the car';
       $('cap3d').textContent = 'Day ' + (f.leg + 1) + ', ' + from + ' to ' + to + ' · ' + f.km.toFixed(1) + ' km · ' + f.metres + ' m · ' + f.speed + '×';

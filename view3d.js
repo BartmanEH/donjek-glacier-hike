@@ -196,6 +196,8 @@ export async function create(stage, route, sign, photos) {
   dot.renderOrder = 5; dot.visible = false; scene.add(dot); flags.push([dot, 20, 20]);
 
   let t = 0, speed = 1, flying = false, then = 0, yaw = 0, camY = 0, lookY = 0, listener = () => {}, passed = () => {}, hold = 0, campNow = 0, pauseSec = 3;
+  // v1.15, flight camera: back = how far behind the dot (+/- and the wheel), lift = tilt up toward the mountains in radians (drag up/down).
+  let back = 1, lift = 0;
   const tell = () => {
     const i = Math.round(t), leg = nights.filter(n => n <= i).length;
     listener({ flying, speed, at: t / (L - 1), leg, km: t * STEP, metres: Math.round(profile[Math.min(L - 1, i)] / 10) * 10, started: dot.visible, camp: campNow });
@@ -207,18 +209,19 @@ export async function create(stage, route, sign, photos) {
       const want = Math.atan2(dx, dz), turn = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
       yaw += turn * (jump ? 1 : 1 - Math.exp(-dt * 1.4 * Math.max(1, speed)));
     }
-    const x = mid[0] - Math.sin(yaw) * 2, z = mid[1] - Math.cos(yaw) * 2;
-    let y = gy + 0.95;                                  // high enough to see the dot over any ridge in between
+    const x = mid[0] - Math.sin(yaw) * 2 * back, z = mid[1] - Math.cos(yaw) * 2 * back;
+    let y = gy + 0.95 * back;                                  // high enough to see the dot over any ridge in between
     for (let f = 0; f < 0.85; f += 0.07) {
       const top = ground(x + (here[0] - x) * f, z + (here[1] - z) * f) + 0.12;
       y = Math.max(y, (top - gy * f) / (1 - f));
     }
-    y = Math.min(y, gy + 3);
+    y = Math.min(y, gy + 3 * back);
     const ease = jump ? 1 : 1 - Math.exp(-dt * 1.8 * Math.max(1, speed));
     camY += (y - camY) * ease; lookY += (gy - lookY) * ease;
     camera.position.set(x, Math.max(camY, ground(x, z) + 0.1), z);
     controls.target.set(mid[0] + Math.sin(yaw) * 0.4, lookY, mid[1] + Math.cos(yaw) * 0.4);
     camera.lookAt(controls.target);
+    if (lift) camera.rotateX(lift);                     // v1.15: tilted up (or down) by dragging during the flight
     dot.position.set(here[0], gy + 0.02, here[1]);
     dirty = true; tell();
   };
@@ -245,6 +248,20 @@ export async function create(stage, route, sign, photos) {
     renderer.render(scene, camera);      // at once: resizing clears the picture
   };
   controls.addEventListener('change', () => { dirty = true; });
+  // v1.15: during the flight the orbit controls are off, so a drag up/down tilts the chase camera (up = toward the mountains, like
+  // dragging up in the free view) and the wheel moves it nearer or further back. BEFORE: drags and the wheel did nothing while flying.
+  let dragY = null;
+  renderer.domElement.addEventListener('pointerdown', e => { if (flying) { dragY = e.clientY; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* keeps working without */ } } });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (dragY === null || !flying) return;
+    lift = Math.max(-0.35, Math.min(0.8, lift + (dragY - e.clientY) * 0.004)); dragY = e.clientY;
+  });
+  renderer.domElement.addEventListener('pointerup', () => { dragY = null; });
+  renderer.domElement.addEventListener('pointercancel', () => { dragY = null; });
+  renderer.domElement.addEventListener('wheel', e => {
+    if (!flying) return;
+    e.preventDefault(); back = Math.max(0.4, Math.min(4, back * Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * 0.002)));
+  }, { passive: false });
   function fly(on) {
     if (on && t >= L - 1.02) t = 0;
     const jump = on && (!dot.visible || t === 0);
@@ -335,7 +352,8 @@ export async function create(stage, route, sign, photos) {
       passed(s ? s.photo : null, s && s.camp || 0, true);
     },
     zoom(f) {
-      if (flying) return;
+      // BEFORE v1.15: nothing while flying. WHY: Bart, 2026-12-20: "the +/- buttons are inactive while flying". NOW: nearer/further behind the dot.
+      if (flying) { back = Math.max(0.4, Math.min(4, back * f)); return; }
       const d = camera.position.clone().sub(controls.target), l = Math.min(controls.maxDistance, Math.max(controls.minDistance, d.length() * f));
       camera.position.copy(controls.target).add(d.setLength(l)); dirty = true;
     }
