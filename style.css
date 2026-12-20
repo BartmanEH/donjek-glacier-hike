@@ -58,8 +58,6 @@ li { margin-bottom: 4px; }
 /* v1.3 BEFORE: one 183 x 255 Yukon GIF on white beside the emblem. WHY: small and blurry. NOW: two matching SVG maps (tools/make_maps.py). */
 .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
 .maps figcaption { text-align: center; }
-.credit { margin: 14px 0 0; text-align: center; font-size: 12px; color: var(--grey); }
-.credit a { color: inherit; }
 .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .shot img { width: 100%; transition: opacity .2s; }
 .shot:hover img { opacity: .75; }
