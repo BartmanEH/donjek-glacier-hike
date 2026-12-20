@@ -651,11 +651,12 @@
     });
     $('flyrow').hidden = true;      // room for the edit buttons on phones
     // BEFORE v1.18: no way out of edit mode but editing the address. WHY: Bart, 2026-12-20: "there's no way out of edit mode".
-    // NOW: Close says "Done" in edit mode and goes back to the normal page at the map, after any save still on its way.
+    // NOW: Close says "Done" in edit mode and leaves it, after any save still on its way. v1.19 (Bart: "Close take you right out of 3D"):
+    // BEFORE: Done went to the normal page at the map section. NOW: it reopens the same view (3D or map) in normal mode.
     ['mapClose', 'close3d'].forEach(function (id) {
       $(id).textContent = 'Done';
       $(id).addEventListener('click', function () {
-        var sec = document.querySelector('.bigmap').closest('[id]'), go = function () { location.href = location.pathname + (sec ? '#' + sec.id : ''); };
+        var go = function () { location.href = location.pathname + '?view=' + (id === 'close3d' ? '3d' : 'map'); };
         line.then(go, go);
       });
     });
@@ -701,9 +702,10 @@
   $('in3d').addEventListener('click', function () { if (scene3) scene3.zoom(0.7); });
   $('out3d').addEventListener('click', function () { if (scene3) scene3.zoom(1 / 0.7); });
   // v1.17: after the viewer's "Edit place" (?edit&photo=N&view=3d|map): open that view; startEdit() then picks the photo.
-  var wanted = EDIT && (location.search.match(/[?&]photo=(\d+)/) || [])[1];
-  if (wanted) {
-    if (/[?&]view=3d\b/.test(location.search)) $('open3d').click();
+  // v1.19: ?view=3d|map alone (from Done in edit mode) opens that view in normal mode.
+  var wanted = EDIT && (location.search.match(/[?&]photo=(\d+)/) || [])[1], view = (location.search.match(/[?&]view=(3d|map)\b/) || [])[1];
+  if (view) {
+    if (view === '3d') $('open3d').click();
     else {
       var bm = document.querySelector('.bigmap'), r = bm.getBoundingClientRect();
       bm.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
