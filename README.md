@@ -60,4 +60,7 @@ loaded with crossOrigin; Esri allows it) and `setMap()` in `view3d.js` swaps it 
 v1.10: satellite is the default in both views (Bart's choice); the button says "Topo" to switch to the topo map and "Satellite" to switch back.
 The 3D view fetches the satellite picture while the mountains load, then switches to it.
 
+v1.11: pauses in the flight are a setting: the "Pause 3 s" button (flight row: Slower, Fly the trail, Pause, Faster) cycles No pauses, 1, 2, 3, 5,
+10 s; it pauses at every camp AND photo (before: 3 s at camps only), starts at 3 s and is remembered on the device (localStorage `pauseSec`).
+
 Local preview: `python3 -m http.server 8766 --bind 127.0.0.1`

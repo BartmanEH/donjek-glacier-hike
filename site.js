@@ -376,6 +376,7 @@
       $('sat3d').click();   // v1.10: switch to satellite (ready or nearly, fetched alongside)
       $('cap3d').textContent = hint3;
       if (v3.open) v.resume();
+      v.setPause(pauseSec);
       v.onFlight(onFlight, onPhoto);
       startEdit();
     }).catch(function () { $('cap3d').textContent = 'The 3D view could not start in this browser.'; });
@@ -637,6 +638,16 @@
   $('fly').addEventListener('click', function () { if (scene3) scene3.toggle(); });
   $('slower').addEventListener('click', function () { if (scene3) scene3.faster(0.5); });
   $('faster').addEventListener('click', function () { if (scene3) scene3.faster(2); });
+  // Pauses in the flight (v1.11): none or 1 to 10 seconds at every camp and photo, remembered on this device; 3 s at first (Bart).
+  var PAUSES = [0, 1, 2, 3, 5, 10], pauseSec = 3;
+  try { var ps = localStorage.getItem('pauseSec'); if (ps !== null && PAUSES.indexOf(+ps) >= 0) pauseSec = +ps; } catch (e) { /* the default */ }
+  function pauseLabel() { $('pauses').textContent = pauseSec ? 'Pause ' + pauseSec + ' s' : 'No pauses'; }
+  pauseLabel();
+  $('pauses').addEventListener('click', function () {
+    pauseSec = PAUSES[(PAUSES.indexOf(pauseSec) + 1) % PAUSES.length]; pauseLabel();
+    try { localStorage.setItem('pauseSec', pauseSec); } catch (e) { /* this visit only */ }
+    if (scene3) scene3.setPause(pauseSec);
+  });
   window.addEventListener('resize', function () { if (v3.open) drawProfile(); });
   $('close3d').addEventListener('click', function () { v3.close(); });
   v3.addEventListener('close', function () { if (scene3) scene3.pause(); });

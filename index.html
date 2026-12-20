@@ -195,7 +195,7 @@
   </section>
 </main>
 
-<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.10</span></div>
+<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.11</span></div>
 
 <dialog id="mapview" aria-label="Detailed route map">
   <div id="stage"><canvas id="trail" role="img" aria-label="Detailed topographic map of our route"></canvas><div id="credit">Powered by Esri · Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community</div></div>
@@ -207,7 +207,8 @@
   <div id="stage3d"><button type="button" id="card3d" hidden><img alt=""><span></span></button><div id="credit3d" class="credit" hidden>Powered by Esri · Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community</div></div>
   <div class="cap"><span id="cap3d">Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move</span></div>
   <canvas id="profile" role="slider" tabindex="0" aria-label="Position along the trail" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
-  <div class="ctl" id="flyrow"><button type="button" id="slower">Slower</button><button type="button" id="fly" autofocus>Fly the trail</button><button type="button" id="faster">Faster</button></div>
+  <!-- BEFORE v1.11: Slower, Fly the trail, Faster. WHY: pauses became a setting. NOW: a Pause button too, columns as in the row below. -->
+  <div class="ctl four" id="flyrow"><button type="button" id="slower">Slower</button><button type="button" id="fly" autofocus>Fly the trail</button><button type="button" id="pauses">Pause 3 s</button><button type="button" id="faster">Faster</button></div>
   <!-- BEFORE v1.9: three buttons (− Close +). WHY: satellite in the 3D view too. NOW: − Satellite Close +, like the 2D map. -->
   <div class="ctl four"><button type="button" id="out3d" aria-label="Zoom out">&minus;</button><button type="button" id="sat3d" aria-pressed="false">Satellite</button><button type="button" id="close3d">Close</button><button type="button" id="in3d" aria-label="Zoom in">+</button></div>
 </dialog>

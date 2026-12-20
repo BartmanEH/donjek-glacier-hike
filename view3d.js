@@ -195,7 +195,7 @@ export async function create(stage, route, sign, photos) {
   const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), sizeAttenuation: false, depthTest: false }));
   dot.renderOrder = 5; dot.visible = false; scene.add(dot); flags.push([dot, 20, 20]);
 
-  let t = 0, speed = 1, flying = false, then = 0, yaw = 0, camY = 0, lookY = 0, listener = () => {}, passed = () => {}, hold = 0, campNow = 0;
+  let t = 0, speed = 1, flying = false, then = 0, yaw = 0, camY = 0, lookY = 0, listener = () => {}, passed = () => {}, hold = 0, campNow = 0, pauseSec = 3;
   const tell = () => {
     const i = Math.round(t), leg = nights.filter(n => n <= i).length;
     listener({ flying, speed, at: t / (L - 1), leg, km: t * STEP, metres: Math.round(profile[Math.min(L - 1, i)] / 10) * 10, started: dot.visible, camp: campNow });
@@ -264,8 +264,10 @@ export async function create(stage, route, sign, photos) {
       else {
         const was = t;
         t = Math.min(L - 1.01, t + dt * speed * 0.6 / STEP);    // 1x = 0.6 km a second, about 3 minutes in all
-        const first = stops.find(s => s.camp && s.i > was && s.i <= t);
-        if (first) { t = first.i; hold = 3; campNow = first.camp; }      // three seconds at every camp, then on by itself
+        // BEFORE v1.11: three seconds at every camp only. WHY: Bart, 2026-12-20: pauses as an option, at photos too, default 3 s, settable.
+        // NOW: pauseSec (0 = none) at every camp and photo, then on by itself.
+        const first = pauseSec > 0 && stops.find(s => s.i > was && s.i <= t);
+        if (first) { t = first.i; hold = pauseSec; campNow = first.camp || 0; }
         stops.forEach(s => { if (s.i > was && s.i <= t) passed(s.photo, s.camp || 0); });
       }
       if (t >= L - 1.02) fly(false);
@@ -327,6 +329,7 @@ export async function create(stage, route, sign, photos) {
     },
     toggle() { fly(!flying); },
     faster(k) { speed = Math.min(8, Math.max(0.25, speed * k)); tell(); },
+    setPause(sec) { pauseSec = sec; if (!sec) { hold = 0; campNow = 0; } },
     seek(f) { t = Math.max(0, Math.min(1, f)) * (L - 1.01); hold = 0; campNow = 0; dot.visible = true; chase(0, true);
       const s = stops.filter(q => q.photo && q.i <= t + 2 && q.i > t - 12).pop();       // a photo from the last 600 m
       passed(s ? s.photo : null, s && s.camp || 0, true);
