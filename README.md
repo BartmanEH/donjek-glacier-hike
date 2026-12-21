@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.39: the map caption links Bart's shared Google Earth project (made from `donjek-hike.kml`, kept in his Google Drive) and offers the KML file for download. The project is a copy: after moving photos, rerun `tools/make_kml.py` and Bart re-imports it.
+
 Google Earth file (2026-12-21, no site change): `donjek-hike.kml` (served at `/donjek-hike.kml`, not linked from the page) has the GPS trail, the car, camps 1 to 8 and the 42 photos (thumbnail and text, linking to the site's pictures), opening on Atlas Pass from the north-east. Made by `python3 tools/make_kml.py`, which takes the photo places from the live sheet (else `tools/photos.json`): run it again after moving photos.
 
 v1.38.2: "New version: tap to reload" works on any address: the tap also refreshes the page's own address (e.g. `/?view=3d`, or the site's `/donjek-glacier-hike/`), which the browser caches apart from `index.html`; before, the reload could bring the old page and the note back. A page still on v1.38.1 or older needs one ordinary reload to get this.
