@@ -25,7 +25,11 @@
   newer.addEventListener('click', function (e) {
     if (e.target.classList.contains('x')) { newer.hidden = true; if (newer.hidePopover) try { newer.hidePopover(); } catch (x) { /* fine */ } return; }
     newer.querySelector('span').textContent = 'Loading…';
-    Promise.all(FILES.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
+    // v1.38.2: the page's own address too (BEFORE: only index.html). WHY: Bart, 2026-12-21: "tap to reload not working in my preview": the
+    // browser keeps the page under the address it was opened at (/?view=3d, or /donjek-glacier-hike/ on the site), not index.html, so the
+    // reload brought the old page back and the note again.
+    var here = location.href.split('#')[0];
+    Promise.all(FILES.concat(here).map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
   });
   setTimeout(checkVersion, 1500);
   document.addEventListener('visibilitychange', checkVersion);

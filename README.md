@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.38.2: "New version: tap to reload" works on any address: the tap also refreshes the page's own address (e.g. `/?view=3d`, or the site's `/donjek-glacier-hike/`), which the browser caches apart from `index.html`; before, the reload could bring the old page and the note back. A page still on v1.38.1 or older needs one ordinary reload to get this.
+
 v1.38.1: Stand here keeps the usual controls (Bart: "none of the normal controls work in that mode"). It only moves the camera to the photo's spot, 100 m up (lower, the nearby ground was a blur filling the screen), facing the saved view or else the most open way, 8 degrees down; drag, pinch and two fingers work as anywhere, Back returns. (v1.38 had a look-around-in-place mode with the usual controls off.) Also: the photo card no longer stacks a new × on each photo.
 
 v1.38, steep ground that looks steep (Bart, of photo 33 in Atlas Pass: "it's so steep, i'm still not getting that impression"):
