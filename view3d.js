@@ -298,8 +298,13 @@ export async function create(stage, route, sign, photos) {
     for (let k = 0; k < 20; k++) { const m = (t0 + t) / 2; if (below(m)) t = m; else t0 = m; }
     return o.clone().addScaledVector(d, t);
   };
+  const tips = new Map();             // fingers on the 3D view (v1.30)
   renderer.domElement.parentNode.addEventListener('pointerdown', e => {
-    controls.zoomToCursor = controls.enableZoom = e.pointerType === 'mouse';
+    const mouse = e.pointerType === 'mouse';
+    // v1.32: three.js handles the mouse and one finger (turn); two fingers are all ours (below), so its zoom and pan are off for touches
+    // and its turn only for the first finger. BEFORE (v1.31): its pan for two fingers, which did nothing on Bart's iPhone ("still no pan").
+    controls.zoomToCursor = controls.enableZoom = controls.enablePan = mouse;
+    controls.enableRotate = mouse || tips.size === 0;
     if (!controls.enabled) return;                            // flying: the flight has its own camera
     const p = centreGround();
     if (p && p.distanceTo(camera.position) > controls.minDistance * 1.2 && Math.abs(p.x) < WX / 2 && Math.abs(p.z) < WZ / 2) {
@@ -312,17 +317,22 @@ export async function create(stage, route, sign, photos) {
   // is change the altitude"; he wants "whatever you're looking at, when you zoom you see more of the middle magnified".
   // v1.31 BEFORE (v1.30): controls.touches.TWO = TOUCH.PAN, which three.js ignores for two fingers, so they did nothing. WHY: Bart, 2026-12-20: "two finger
   // pan doesn't work". NOW: its usual zoom-and-pan, with its zoom switched off for touches (enableZoom, set at each pointerdown above).
-  const tips = new Map();
-  let tipGap = null;
+  // v1.32: that pan still did nothing on his iPhone, while this pinch worked; so this code slides the map too: the point between the fingers
+  // moves the map along with it, through three.js's own pan step (_pan) so it moves as far as a mouse right-drag would.
+  let tipGap = null, tipMid = null;
+  const mid = () => { const [a, b] = [...tips.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
   const gap = () => { const [a, b] = [...tips.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
   renderer.domElement.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'touch' || !controls.enabled) return;
-    tips.set(e.pointerId, [e.clientX, e.clientY]); tipGap = tips.size === 2 ? gap() : null;
+    tips.set(e.pointerId, [e.clientX, e.clientY]); tipGap = tips.size === 2 ? gap() : null; tipMid = tips.size === 2 ? mid() : null;
   });
   renderer.domElement.addEventListener('pointermove', e => {
     if (!tips.has(e.pointerId) || !controls.enabled) return;
     tips.set(e.pointerId, [e.clientX, e.clientY]);
     if (tips.size !== 2 || !tipGap) return;
+    const m = mid();
+    if (tipMid) { controls._pan((m[0] - tipMid[0]) * controls.panSpeed, (m[1] - tipMid[1]) * controls.panSpeed); controls.update(); }
+    tipMid = m; dirty = true;
     const d = gap(); if (d < 10) return;
     const f = d / tipGap; tipGap = d;
     if (f >= 1 || camera.zoom > 1) {
@@ -334,7 +344,9 @@ export async function create(stage, route, sign, photos) {
     controls.rotateSpeed = controls.panSpeed = 1 / camera.zoom;   // a finger moves the zoomed picture as far as itself
     dirty = true;
   });
-  const tipUp = e => { tips.delete(e.pointerId); tipGap = tips.size === 2 ? gap() : null; };
+  const tipUp = e => { tips.delete(e.pointerId); tipGap = tips.size === 2 ? gap() : null; tipMid = tips.size === 2 ? mid() : null; };
+  // before three.js sees a finger lift: the one left on the glass may turn the view again
+  ['pointerup', 'pointercancel'].forEach(n => renderer.domElement.parentNode.addEventListener(n, () => { controls.enableRotate = true; }, true));
   renderer.domElement.addEventListener('pointerup', tipUp);
   renderer.domElement.addEventListener('pointercancel', tipUp);
 
