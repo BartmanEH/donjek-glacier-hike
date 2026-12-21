@@ -195,22 +195,25 @@
   </section>
 </main>
 
-<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.23</span></div>
+<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.24</span></div>
 
 <dialog id="mapview" aria-label="Detailed route map">
-  <div id="stage"><canvas id="trail" role="img" aria-label="Detailed topographic map of our route"></canvas><select id="yearMap" class="year" aria-label="Satellite picture from"><option value="2019">2019</option><option value="2012">2012</option><option value="2000">About 2000</option></select><div id="credit">Powered by Esri · Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community</div></div>
+  <div id="stage"><canvas id="trail" role="img" aria-label="Detailed topographic map of our route"></canvas><div id="credit">Powered by Esri · Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community</div></div>
   <div class="cap"><span id="capmap">Scroll or pinch to zoom, drag to move, click a photo to open it</span></div>
   <!-- BEFORE v1.9: three buttons (− Close +). WHY: Bart wants a satellite view. NOW: − Satellite Close +, the middle two wider. -->
-  <div class="ctl four"><button type="button" id="zoomOut" aria-label="Zoom out">&minus;</button><button type="button" id="satMap" aria-pressed="true">Topo</button><button type="button" id="mapClose">Close</button><button type="button" id="zoomIn" aria-label="Zoom in">+</button></div>
+  <!-- BEFORE v1.24: − Topo Close +, the year picker on the map's top left. WHY: Bart, 2026-12-20: "given the touch controls, couldn't we replace the +/- with the year and photo buttons?"
+       NOW: year, Topo, Close, photos on/off; zoom by pinch, wheel, double-click or the + and − keys. -->
+  <div class="ctl four"><select id="yearMap" class="year" aria-label="Satellite picture from"><option value="2019">2019</option><option value="2012">2012</option><option value="2000">~2000</option></select><button type="button" id="satMap" aria-pressed="true">Topo</button><button type="button" id="mapClose">Close</button><button type="button" id="pinsMap" class="cams" aria-label="Photos on the map" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/><path class="off" d="M3 3l18 18"/></svg></button></div>
 </dialog>
 <dialog id="view3d" aria-label="3D map of our route">
-  <div id="stage3d"><button type="button" id="card3d" hidden><img alt=""><span></span></button><select id="year3d" class="year" aria-label="Satellite picture from" hidden><option value="2019">2019</option><option value="2012">2012</option><option value="2000">About 2000</option></select><div id="credit3d" class="credit" hidden>Powered by Esri · Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community</div></div>
+  <div id="stage3d"><button type="button" id="card3d" hidden><img alt=""><span></span></button><div id="credit3d" class="credit" hidden>Powered by Esri · Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community</div></div>
   <div class="cap"><span id="cap3d">Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move</span></div>
   <canvas id="profile" role="slider" tabindex="0" aria-label="Position along the trail" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
   <!-- BEFORE v1.11: Slower, Fly the trail, Faster. WHY: pauses became a setting. NOW: a Pause button too, columns as in the row below. v1.13: the Pause button became a Pauses toggle + length dropdown. -->
   <div class="ctl four" id="flyrow"><button type="button" id="slower">Slower</button><button type="button" id="fly" autofocus>Fly the trail</button><span class="pausebox"><button type="button" id="pauses" aria-pressed="true">Pauses</button><select id="pauseLen" aria-label="Pause length"><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="5">5 s</option><option value="10">10 s</option></select></span><button type="button" id="faster">Faster</button></div>
   <!-- BEFORE v1.9: three buttons (− Close +). WHY: satellite in the 3D view too. NOW: − Satellite Close +, like the 2D map. -->
-  <div class="ctl four"><button type="button" id="out3d" aria-label="Zoom out">&minus;</button><button type="button" id="sat3d" aria-pressed="false">Satellite</button><button type="button" id="close3d">Close</button><button type="button" id="in3d" aria-label="Zoom in">+</button></div>
+  <!-- BEFORE v1.24: − Satellite Close +, the year picker on the view's top left. WHY and NOW: as in the 2D map above; the camera turns the photo cards off and on. -->
+  <div class="ctl four"><select id="year3d" class="year" aria-label="Satellite picture from" disabled><option value="2019">2019</option><option value="2012">2012</option><option value="2000">~2000</option></select><button type="button" id="sat3d" aria-pressed="false">Satellite</button><button type="button" id="close3d">Close</button><button type="button" id="cards3d" class="cams" aria-label="Photo cards" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/><path class="off" d="M3 3l18 18"/></svg></button></div>
 </dialog>
 <dialog id="who" class="box" aria-labelledby="whoTitle">
   <form method="dialog">

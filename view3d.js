@@ -303,14 +303,25 @@ export async function create(stage, route, sign, photos) {
   controls.addEventListener('change', () => { dirty = true; });
   // v1.15: during the flight the orbit controls are off, so a drag up/down tilts the chase camera (up = toward the mountains, like
   // dragging up in the free view) and the wheel moves it nearer or further back. BEFORE: drags and the wheel did nothing while flying.
-  let dragY = null;
-  renderer.domElement.addEventListener('pointerdown', e => { if (flying) { dragY = e.clientY; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* keeps working without */ } } });
+  // v1.24: a two-finger pinch moves it nearer or further back too. WHY: the − and + buttons left (Bart, 2026-12-20), and on a phone they were the only way.
+  let dragY = null, pinch = null;
+  const fingers = new Map(), spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (!flying) return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* keeps working without */ }
+    if (fingers.size === 2) { dragY = null; pinch = spread(); } else if (fingers.size === 1) dragY = e.clientY;
+  });
   renderer.domElement.addEventListener('pointermove', e => {
-    if (dragY === null || !flying) return;
+    if (!flying || !fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && fingers.size === 2) { const d = spread(); if (d > 10) { back = Math.max(0.4, Math.min(4, back * pinch / d)); pinch = d; } return; }
+    if (dragY === null) return;
     lift = Math.max(-0.35, Math.min(0.8, lift + (dragY - e.clientY) * 0.004)); dragY = e.clientY;
   });
-  renderer.domElement.addEventListener('pointerup', () => { dragY = null; });
-  renderer.domElement.addEventListener('pointercancel', () => { dragY = null; });
+  const lift_off = e => { fingers.delete(e.pointerId); dragY = null; if (fingers.size < 2) pinch = null; };
+  renderer.domElement.addEventListener('pointerup', lift_off);
+  renderer.domElement.addEventListener('pointercancel', lift_off);
   renderer.domElement.addEventListener('wheel', e => {
     if (!flying) return;
     e.preventDefault(); back = Math.max(0.4, Math.min(4, back * Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * 0.002)));

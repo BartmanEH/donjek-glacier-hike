@@ -240,6 +240,7 @@
   function photos() {
     var busy = [], clash = function (a) { return busy.some(function (b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }); };
     hits = [];
+    if (!pinsOn && !EDIT) { addCampHits(); return; }      // v1.24: photos off; a camp sign still opens its photo
     route.camps.forEach(function (p) { var a = x + p[0] * s, b = y + p[1] * s; busy.push([a - 22, b - 14, a + 22, b + 14]); });
     busy.push([x + route.car[0] * s - 17, y + route.car[1] * s - 17, x + route.car[0] * s + 17, y + route.car[1] * s + 17]);
     // camps first, so their photo always gets the best spot
@@ -276,6 +277,9 @@
       pen.beginPath(); pen.roundRect(a - 9, b - 5, 18, 12, 2.5); pen.rect(a - 4, b - 8, 8, 3); pen.stroke(); pen.fill();
       pen.fillStyle = '#000'; pen.beginPath(); pen.arc(a, b + 1, 3.2, 0, 7); pen.fill();
     });
+    addCampHits();
+  }
+  function addCampHits() {
     route.photos.forEach(function (p) {      // a camp sign opens its photo too
       if (p.camp) { var c = route.camps[p.camp - 1], a = x + c[0] * s, b = y + c[1] * s; hits.push({ box: [a - 20, b - 12, a + 20, b + 12], photo: p }); }
     });
@@ -299,8 +303,6 @@
     x = W * s <= w ? (w - W * s) / 2 : Math.min(0, Math.max(w - W * s, x));
     y = H * s <= h ? (h - H * s) / 2 : Math.min(0, Math.max(h - H * s, y));
     redraw();
-    $('zoomOut').disabled = s <= fit * 1.001;
-    $('zoomIn').disabled = s >= MAX * 0.999;
   }
   function zoom(f, cx, cy) {
     var n = Math.min(MAX, Math.max(fit, s * f));
@@ -355,8 +357,16 @@
     var b = stage.getBoundingClientRect();
     zoom(2.5, e.clientX - b.left, e.clientY - b.top);
   });
-  $('zoomIn').addEventListener('click', function () { middle(1.7); });
-  $('zoomOut').addEventListener('click', function () { middle(1 / 1.7); });
+  // v1.24: the − and + buttons are gone (pinch, wheel, double-click and the keys zoom); the camera button turns the photo pins off and on.
+  var pinsOn = true;
+  try { pinsOn = localStorage.getItem('pinsOn') !== '0'; } catch (e) { /* on */ }
+  function pinsSet(save) {
+    var b = $('pinsMap'); b.setAttribute('aria-pressed', pinsOn); b.title = pinsOn ? 'Photos on: tap to turn off' : 'Photos off: tap to turn on';
+    if (save) try { localStorage.setItem('pinsOn', pinsOn ? '1' : '0'); } catch (e) { /* this visit only */ }
+    redraw();
+  }
+  pinsSet(false);
+  $('pinsMap').addEventListener('click', function () { pinsOn = !pinsOn; pinsSet(true); });
   $('mapClose').addEventListener('click', function () { mv.close(); });
   // The satellite picture for the 3D view (v1.9): Esri tiles over the map's frame stitched into one canvas.
   // BEFORE v1.12: always level 13 (about 10 m a pixel, 2900 x 3400 px, 168 tiles). WHY: Bart, 2026-12-20: "more detail, try the max detail available".
@@ -421,15 +431,15 @@
     (on ? satPicture().done : Promise.resolve(null)).then(function (c) {
       var wall = on && want === '2019';      // the ice stood elsewhere in the older pictures, and the topo map is older too
       scene3.setMap(c); scene3.setToe(wall, wall ? toePicture(scene3.toeFrame) : null).catch(function () { /* the toe stays coarse */ });
-      sat3Year = on ? want : null; b.setAttribute('aria-pressed', on); $('credit3d').hidden = $('year3d').hidden = !on;
+      sat3Year = on ? want : null; b.setAttribute('aria-pressed', on); $('credit3d').hidden = !on;
     }).catch(function () { on = sat3Year !== null; $('cap3d').textContent = 'The satellite picture could not be loaded.'; }).then(function () {
-      b.disabled = $('year3d').disabled = false; b.textContent = on ? 'Topo' : 'Satellite';
+      b.disabled = false; $('year3d').disabled = !on; b.textContent = on ? 'Topo' : 'Satellite';
       if (on && sat3Year && sat3Year !== year) setYear(sat3Year);      // a year that failed: back to the one shown
     });
   }
   $('sat3d').addEventListener('click', function () { show3(this.getAttribute('aria-pressed') !== 'true'); });
   $('satMap').addEventListener('click', function () {   // the label says what a click switches to
-    sat = !sat; this.textContent = sat ? 'Topo' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = $('yearMap').hidden = !sat; redraw();
+    sat = !sat; this.textContent = sat ? 'Topo' : 'Satellite'; this.setAttribute('aria-pressed', sat); $('credit').hidden = !sat; $('yearMap').disabled = !sat; redraw();
   });
   function setYear(y) { year = $('yearMap').value = $('year3d').value = y; }
   ['yearMap', 'year3d'].forEach(function (id) {
@@ -515,7 +525,17 @@
     card.style.cursor = q.photo ? '' : 'default';
     var x = document.createElement('i'); x.className = 'x'; x.textContent = '×'; x.title = 'Put away'; card.append(x);
   }
+  // v1.24: the camera button (top right) turns the cards off and on, remembered on this device. WHY: Bart, 2026-12-20, after Brian's
+  // question: "add a way to turn photo cards off while flying". Off: no cards at all; the flags on the ground still open photos.
+  var cardsOn = true;
+  try { cardsOn = localStorage.getItem('cardsOn') !== '0'; } catch (e) { /* on */ }
+  function cardsSet(save) {
+    var b = $('cards3d'); b.setAttribute('aria-pressed', cardsOn); b.title = cardsOn ? 'Photo cards on: tap to turn off' : 'Photo cards off: tap to turn on';
+    if (!cardsOn) { queue = []; put(null); }
+    if (save) try { localStorage.setItem('cardsOn', cardsOn ? '1' : '0'); } catch (e) { /* this visit only */ }
+  }
   function onPhoto(photo, camp, jump) {
+    if (!cardsOn) return;
     if (jump) { queue = []; put(photo ? { photo: photo, camp: camp } : null); return; }
     if (camp) put({ photo: photo, camp: camp });
     else { queue.push({ photo: photo }); if (queue.length > 4) queue.shift(); }
@@ -540,6 +560,8 @@
   // BEFORE: only a tap (opens the photo) or waiting got rid of it. WHY: Brian, 2026-12-20: "swipe the photo away to see the 'street view' unobstructed".
   var drag = null, dragged = false;
   function away() { card.style.transform = card.style.opacity = ''; card.classList.remove('going'); put(null); }
+  cardsSet(false);
+  $('cards3d').addEventListener('click', function () { cardsOn = !cardsOn; cardsSet(true); });
   card.addEventListener('pointerdown', function (e) { drag = [e.clientX, e.clientY, e.pointerId]; dragged = false; card.classList.remove('going'); });
   card.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag[2]) return;
@@ -575,7 +597,7 @@
     if (hit) scene3.seek(hit.km / scene3.total);
   }
   function spot(e) { var b = $('stage3d').getBoundingClientRect(); return scene3 && scene3.hit(e.clientX - b.left, e.clientY - b.top); }
-  $('stage3d').addEventListener('pointerdown', function (e) { down = e.target === card || card.contains(e.target) ? null : [e.clientX, e.clientY]; }, true);
+  $('stage3d').addEventListener('pointerdown', function (e) { down = card.contains(e.target) || $('cards3d').contains(e.target) ? null : [e.clientX, e.clientY]; }, true);
   $('stage3d').addEventListener('click', function (e) {
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (EDIT) { var b = $('stage3d').getBoundingClientRect(); editTap(spot(e), function () { return scene3.trailAt(e.clientX - b.left, e.clientY - b.top); }); } else jumpOrOpen(e); }
     down = null;
@@ -798,8 +820,6 @@
   window.addEventListener('resize', function () { if (v3.open) drawProfile(); });
   $('close3d').addEventListener('click', function () { v3.close(); });
   v3.addEventListener('close', function () { if (scene3) scene3.pause(); });
-  $('in3d').addEventListener('click', function () { if (scene3) scene3.zoom(0.7); });
-  $('out3d').addEventListener('click', function () { if (scene3) scene3.zoom(1 / 0.7); });
   // v1.17: after the viewer's "Edit place" (?edit&photo=N&view=3d|map): open that view; startEdit() then picks the photo.
   // v1.19: ?view=3d|map alone (from Done in edit mode) opens that view in normal mode.
   var wanted = EDIT && (location.search.match(/[?&]photo=(\d+)/) || [])[1], view = (location.search.match(/[?&]view=(3d|map)\b/) || [])[1];

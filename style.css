@@ -134,9 +134,8 @@ li { margin-bottom: 4px; }
 .pausebox select:disabled, .year:disabled { opacity: .45; cursor: default; }
 #pauses[aria-pressed="true"] { background: var(--yellow); color: var(--panel); }
 #credit, #credit3d { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; background: rgba(0,0,0,.6); color: #ccc; font: 11px system-ui, sans-serif; text-align: center; pointer-events: none; }
-/* satellite year, on the map's top left corner (v1.21) */
-.year { position: absolute; left: 10px; top: 10px; z-index: 1; width: auto; padding: 0 24px 0 10px; }
-.year[hidden] { display: none; }
+/* satellite year: BEFORE v1.24 on the map's top left corner (v1.21); NOW the first button of the bottom row, dimmed on Topo */
+.year { width: 100%; min-width: 0; padding: 0 2px; background-image: none; text-align: center; text-align-last: center; letter-spacing: -0.06em; }   /* tighter (Bart: "narrow font kerning"), no chevron: "~2000" is 46 px and the column 57 px at phone width */
 #credit[hidden], #credit3d[hidden] { display: none; }
 .ctl[hidden] { display: none; }
 .box { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; background: var(--panel); color: var(--text); border: 1px solid var(--yellow); }
@@ -172,3 +171,9 @@ li { margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 /* captions break into lines of about equal length, no lonely last word */
 .shot span, #card3d span, .cap span, .cap strong, figcaption { text-wrap: balance; }
+
+/* v1.24: photos on/off, the last button of the bottom row (photo cards in 3D, photo pins in 2D) */
+.ctl .cams { display: grid; place-items: center; padding: 0; }
+.cams svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ctl .cams[aria-pressed="true"] { background: var(--yellow); color: var(--panel); }
+.cams[aria-pressed="true"] .off { display: none; }
