@@ -299,7 +299,7 @@ export async function create(stage, route, sign, photos) {
     return o.clone().addScaledVector(d, t);
   };
   renderer.domElement.parentNode.addEventListener('pointerdown', e => {
-    controls.zoomToCursor = e.pointerType === 'mouse';
+    controls.zoomToCursor = controls.enableZoom = e.pointerType === 'mouse';
     if (!controls.enabled) return;                            // flying: the flight has its own camera
     const p = centreGround();
     if (p && p.distanceTo(camera.position) > controls.minDistance * 1.2 && Math.abs(p.x) < WX / 2 && Math.abs(p.z) < WZ / 2) {
@@ -310,7 +310,8 @@ export async function create(stage, route, sign, photos) {
   // Pinching out at normal zoom moves the camera back instead, to see more. Two fingers still slide the map; one finger still turns it.
   // BEFORE (to v1.29): a pinch moved the camera toward the middle (three.js's dolly). WHY: Bart, 2026-12-20, on his iPhone: "all pinch does
   // is change the altitude"; he wants "whatever you're looking at, when you zoom you see more of the middle magnified".
-  controls.touches.TWO = THREE.TOUCH.PAN;
+  // v1.31 BEFORE (v1.30): controls.touches.TWO = TOUCH.PAN, which three.js ignores for two fingers, so they did nothing. WHY: Bart, 2026-12-20: "two finger
+  // pan doesn't work". NOW: its usual zoom-and-pan, with its zoom switched off for touches (enableZoom, set at each pointerdown above).
   const tips = new Map();
   let tipGap = null;
   const gap = () => { const [a, b] = [...tips.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };

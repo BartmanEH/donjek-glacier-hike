@@ -4,6 +4,8 @@
   // © first year, widening to "2014–<this year>".
   var first = 2014, now = new Date().getFullYear();
   if (now > first) $('year').textContent = first + '\u2013' + now;
+  // v1.31: the version also in the top left corner of the map and the 3D view, to check it without scrolling (Bart, 2026-12-20)
+  document.querySelectorAll('.ver').forEach(function (v) { v.textContent = $('version').textContent; });
 
   // v1.27: a note only when a newer version is live than the one this page loaded (Bart, 2026-12-20: "a toast for version", option 2).
   // Checked on opening and on coming back to the page; a tap fetches the newest files past the phone's cache and reloads.

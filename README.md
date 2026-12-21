@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.31: the version shows in small grey text in the top left corner of the map and the 3D view. Two fingers slide the 3D map again (v1.30 had switched that off by mistake: three.js ignores a pan-only setting for two fingers).
+
 v1.30: in 3D (not flying) a pinch is now a lens zoom, as in the flight: the middle of the picture grows (up to 6x) and the camera stays where it is; pinching out at normal zoom moves the camera back. Two fingers still slide the map, one finger still turns it (Bart, on his iPhone: "all pinch does is change the altitude"). The mouse wheel is unchanged.
 
 v1.29: in 3D, at every touch the point the view turns and zooms around moves to the ground in the middle of the screen, so a pinch after a pan or tilt zooms toward what is in the middle instead of flying off (Bart, on his iPhone: pan to the toe, tilt, pinch).
