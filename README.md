@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.34: a tap on the red trail in the 3D view counts only right on the line (16 px), never after a two-finger gesture, and when not flying it moves only the dot: the view stays, and "Fly the trail" starts there with the camera behind it. The elevation profile still puts the camera behind the dot. On touch screens the 3D view stops when the fingers stop (no glide afterwards), and after a two-finger slide or pinch the last finger to lift no longer turns the view. The mouse keeps its glide.
+
 v1.33: the page loads `style.css`, `site.js` and `view3d.js` with `?v=<version>`, so each new version makes phones fetch the new files. Safari on Bart's iPhone had kept the v1.30 scripts through v1.31 and v1.32 (no version in the corner, no two-finger pan). When publishing, change the version in index.html in all three places: the footer and the two `?v=`.
 
 v1.32: two fingers slide the 3D map through the site's own touch code (the one that does the pinch), not three.js's, which still did nothing on Bart's iPhone. One finger turns the view, as before.

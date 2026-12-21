@@ -304,7 +304,10 @@ export async function create(stage, route, sign, photos) {
     // v1.32: three.js handles the mouse and one finger (turn); two fingers are all ours (below), so its zoom and pan are off for touches
     // and its turn only for the first finger. BEFORE (v1.31): its pan for two fingers, which did nothing on Bart's iPhone ("still no pan").
     controls.zoomToCursor = controls.enableZoom = controls.enablePan = mouse;
-    controls.enableRotate = mouse || tips.size === 0;
+    controls.enableRotate = mouse || (tips.size === 0 && !twoDone);
+    // v1.34: no coasting after a touch: the view stops when the fingers stop (BEFORE: three.js's damping glided on; WHY: Bart, 2026-12-20,
+    // on his iPhone: "sometimes, the view changes on its own"). The mouse keeps its glide.
+    controls.enableDamping = mouse;
     if (!controls.enabled) return;                            // flying: the flight has its own camera
     const p = centreGround();
     if (p && p.distanceTo(camera.position) > controls.minDistance * 1.2 && Math.abs(p.x) < WX / 2 && Math.abs(p.z) < WZ / 2) {
@@ -345,8 +348,14 @@ export async function create(stage, route, sign, photos) {
     dirty = true;
   });
   const tipUp = e => { tips.delete(e.pointerId); tipGap = tips.size === 2 ? gap() : null; tipMid = tips.size === 2 ? mid() : null; };
-  // before three.js sees a finger lift: the one left on the glass may turn the view again
-  ['pointerup', 'pointercancel'].forEach(n => renderer.domElement.parentNode.addEventListener(n, () => { controls.enableRotate = true; }, true));
+  // v1.34: after a two-finger slide or pinch, the finger left on the glass does nothing until all are lifted (BEFORE v1.34 it turned the view
+  // as the fingers came off one by one, the other half of "changes on its own").
+  let twoDone = false;
+  renderer.domElement.addEventListener('pointerdown', () => { if (tips.size >= 2) twoDone = true; });
+  ['pointerup', 'pointercancel'].forEach(n => renderer.domElement.parentNode.addEventListener(n, () => {
+    if (tips.size <= 1) twoDone = false;                       // the last finger is lifting
+    controls.enableRotate = !twoDone;
+  }, true));
   renderer.domElement.addEventListener('pointerup', tipUp);
   renderer.domElement.addEventListener('pointercancel', tipUp);
 
@@ -408,9 +417,11 @@ export async function create(stage, route, sign, photos) {
     camera.position.copy(controls.target).add(d.divideScalar(camera.zoom));
     camera.zoom = 1; camera.updateProjectionMatrix(); fitFlags(); controls.rotateSpeed = controls.panSpeed = 1; controls.update(); dirty = true;
   };
+  let placed = false;
   function fly(on) {
     if (on && t >= L - 1.02) t = 0;
-    const jump = on && (!dot.visible || t === 0);
+    const jump = on && (!dot.visible || t === 0 || placed);        // placed (v1.34): the dot was moved without the camera
+    placed = false;
     if (!on) { hold = 0; campNow = 0; }
     if (!on) unzoom();
     else { camera.zoom = 1; camera.updateProjectionMatrix(); fitFlags(); controls.rotateSpeed = controls.panSpeed = 1; }   // v1.30: each flight starts at 1x
@@ -480,17 +491,22 @@ export async function create(stage, route, sign, photos) {
     profile, total, nights: nights.map(n => n / (L - 1)),
     get stops() { return stops.filter(s => s.photo).map(s => s.i / (L - 1)); },
     // Edit mode (?edit): the trail point under a point on the screen, as map pixels and day; where the trail passes twice, the one nearest the dot.
+    // v1.34: a tap counts only within 16 px of the red line as drawn on screen, at any zoom. BEFORE: within 150 m of the trail on the ground,
+    // which zoomed in on a phone was a big part of the screen. WHY: Bart, 2026-12-20: the view "completely changes" to behind the dot.
     trailAt(x, y) {
-      const ray = new THREE.Vector3(x / w * 2 - 1, 1 - y / hgt * 2, 0.5).unproject(camera).sub(camera.position).normalize(), q = new THREE.Vector3();
-      for (let d = 0.05; d < 120; d += Math.max(0.01, d * 0.002)) {
-        q.copy(camera.position).addScaledVector(ray, d);
-        if (Math.abs(q.x) > WX / 2 || Math.abs(q.z) > WZ / 2 || q.y > ground(q.x, q.z)) continue;
-        let best = Infinity; path.forEach(p => { best = Math.min(best, Math.hypot(p[0] - q.x, p[1] - q.z)); });
-        if (best > Math.max(0.15, d * 0.03)) return null;                  // not near the trail
-        let pick = -1; path.forEach((p, i) => { if (Math.hypot(p[0] - q.x, p[1] - q.z) < best + 0.04 && (pick < 0 || Math.abs(i - t) < Math.abs(pick - t))) pick = i; });
-        return { at: toMap(path[pick]), day: nights.filter(n => n < pick).length + 1, km: pick * STEP };
-      }
-      return null;
+      const v = new THREE.Vector3(), near = [];
+      let best = 16;
+      path.forEach((p, i) => {
+        v.set(p[0], ground(p[0], p[1]) + 0.02, p[1]).project(camera);
+        if (v.z > 1) return;                                            // behind the camera
+        const d = Math.hypot((v.x + 1) / 2 * w - x, (1 - v.y) / 2 * hgt - y);
+        if (d <= 16) near.push([i, d]);
+        best = Math.min(best, d);
+      });
+      if (!near.length) return null;                                    // not on the line
+      let pick = -1;                                                    // where the trail crosses itself: the part nearest the dot
+      near.forEach(([i, d]) => { if (d <= best + 4 && (pick < 0 || Math.abs(i - t) < Math.abs(pick - t))) pick = i; });
+      return { at: toMap(path[pick]), day: nights.filter(n => n < pick).length + 1, km: pick * STEP };
     },
     refresh() { setPins(); size(); dirty = true; },
     goTo(photo) { const s = stops.find(q => q.photo === photo); if (flying) fly(false); t = Math.min(L - 1.01, s.i); dot.visible = true; chase(0, true); return s.i * STEP; },
@@ -514,7 +530,11 @@ export async function create(stage, route, sign, photos) {
     toggle() { fly(!flying); },
     faster(k) { speed = Math.min(8, Math.max(0.25, speed * k)); tell(); },
     setPause(sec) { pauseSec = sec; if (!sec) { hold = 0; campNow = 0; } },
-    seek(f) { t = Math.max(0, Math.min(1, f)) * (L - 1.01); hold = 0; campNow = 0; dot.visible = true; chase(0, true);
+    // v1.34: keep = only the dot moves, the view stays (a tap on the trail when not flying); "Fly the trail" then starts there with the camera
+    // behind it. BEFORE: the camera always jumped behind the dot. WHY: Bart, 2026-12-20, "1 and 2". The elevation profile still jumps the camera.
+    seek(f, keep) { t = Math.max(0, Math.min(1, f)) * (L - 1.01); hold = 0; campNow = 0; dot.visible = true;
+      if (keep && !flying) { const p = pick(path, t); dot.position.set(p[0], ground(p[0], p[1]) + 0.02, p[1]); placed = true; dirty = true; tell(); }
+      else chase(0, true);
       const s = stops.filter(q => q.photo && q.i <= t + 2 && q.i > t - 12).pop();       // a photo from the last 600 m
       passed(s ? s.photo : null, s && s.camp || 0, true);
     },

@@ -619,11 +619,18 @@
     var p = spot(e), b = $('stage3d').getBoundingClientRect(), hit;
     if (p) { open(p); return; }
     hit = scene3 && scene3.trailAt(e.clientX - b.left, e.clientY - b.top);
-    if (hit) scene3.seek(hit.km / scene3.total);
+    if (hit) scene3.seek(hit.km / scene3.total, true);   // v1.34: the dot moves there, the view stays (BEFORE: the camera jumped behind it)
   }
   function spot(e) { var b = $('stage3d').getBoundingClientRect(); return scene3 && scene3.hit(e.clientX - b.left, e.clientY - b.top); }
-  $('stage3d').addEventListener('pointerdown', function (e) { down = card.contains(e.target) || $('cards3d').contains(e.target) ? null : [e.clientX, e.clientY]; }, true);
+  // v1.34: no tap after a gesture with two or more fingers (iPhone can send one when they lift)
+  var touching = 0, multi = false;
+  $('stage3d').addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch') { if (!touching) multi = false; if (++touching > 1) multi = true; } else multi = false;
+    down = card.contains(e.target) || $('cards3d').contains(e.target) ? null : [e.clientX, e.clientY];
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (n) { $('stage3d').addEventListener(n, function (e) { if (e.pointerType === 'touch') touching = Math.max(0, touching - 1); }, true); });
   $('stage3d').addEventListener('click', function (e) {
+    if (multi) { down = null; return; }
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { if (EDIT) { var b = $('stage3d').getBoundingClientRect(); editTap(spot(e), function () { return scene3.trailAt(e.clientX - b.left, e.clientY - b.top); }); } else jumpOrOpen(e); }
     down = null;
   });
