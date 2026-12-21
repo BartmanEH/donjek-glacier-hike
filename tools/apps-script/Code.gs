@@ -6,13 +6,17 @@
 
 var TAB = 'Photo places';
 var HEAD = ['Time', 'Who', 'Photo', 'Title', 'Day', 'Latitude', 'Longitude', 'Undone'];
+// Site v1.38: the way a photo faces when someone uses "Stand here" in the 3D view. One row per save; a photo's last row counts.
+// Heading in degrees from north (90 = east), pitch in degrees (up is positive), zoom = the lens (1 = normal). Delete a row to forget it.
+var VIEW_TAB = 'Photo views';
+var VIEW_HEAD = ['Time', 'Who', 'Photo', 'Title', 'Heading', 'Pitch', 'Zoom'];
 
-// Everybody: the current places, no names.
+// Everybody: the current places and views, no names.
 function doGet() {
-  return reply_({ ok: true, places: places_(rows_(sheet_())) });
+  return reply_({ ok: true, places: places_(rows_(sheet_())), views: views_() });
 }
 
-// Editors: {code, name, action: hello | move | undo | redo, photo, title, day, lat, lon}. Answers with the places and the log.
+// Editors: {code, name, action: hello | move | undo | redo | view, photo, title, day, lat, lon, heading, pitch, zoom}. Answers with the places, views and the log.
 function doPost(e) {
   var q;
   try { q = JSON.parse(e.postData.contents); } catch (err) { return reply_({ ok: false, error: 'bad request' }); }
@@ -30,10 +34,11 @@ function doPost(e) {
     var sheet = sheet_(), error = '';
     if (q.action === 'move') error = move_(sheet, q);
     else if (q.action === 'undo' || q.action === 'redo') error = mark_(sheet, q);
+    else if (q.action === 'view') error = view_(q);
     else if (q.action !== 'hello') error = 'bad request';
     SpreadsheetApp.flush();
     var rows = rows_(sheet);
-    return reply_({ ok: !error, error: error || undefined, places: places_(rows), log: rows.slice(-500) });
+    return reply_({ ok: !error, error: error || undefined, places: places_(rows), views: views_(), log: rows.slice(-500) });
   } finally { lock.releaseLock(); }
 }
 
@@ -43,6 +48,24 @@ function move_(sheet, q) {
   if (!original && !(lat > 61.1 && lat < 61.5 && lon > -139.7 && lon < -139.1 && day >= 1 && day <= 9 && day % 1 === 0)) return 'that place is off the map';
   sheet.appendRow([new Date(), text_(q.name), q.photo, text_(q.title), original ? '' : day, original ? '' : lat, original ? '' : lon, '']);
   return '';
+}
+
+function view_(q) {
+  if (!/^img\/(photos\/\d\d|panorama-(toe|valley))\.jpg$/.test(q.photo)) return 'unknown photo';
+  var heading = Number(q.heading), pitch = Number(q.pitch), zoom = Number(q.zoom);
+  if (!(heading >= 0 && heading < 360 && pitch >= -90 && pitch <= 90 && zoom >= 1 && zoom <= 8)) return 'that view is not possible';
+  tab_(VIEW_TAB, VIEW_HEAD).appendRow([new Date(), text_(q.name), q.photo, text_(q.title), heading, pitch, zoom]);
+  return '';
+}
+
+function views_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(VIEW_TAB), out = {}, n = sheet ? sheet.getLastRow() - 1 : 0;
+  if (n < 1) return out;
+  sheet.getRange(2, 1, n, 7).getValues().forEach(function (v) {
+    var h = Number(v[4]), p = Number(v[5]), z = Number(v[6]);
+    if (v[2] && v[4] !== '' && h >= 0 && h < 360 && p >= -90 && p <= 90) out[String(v[2])] = { heading: h, pitch: p, zoom: z >= 1 && z <= 8 ? z : 1 };
+  });
+  return out;
 }
 
 function mark_(sheet, q) {
@@ -72,13 +95,15 @@ function places_(rows) {
   return out;
 }
 
-function sheet_() {
-  var book = SpreadsheetApp.getActiveSpreadsheet(), sheet = book.getSheetByName(TAB);
+function sheet_() { return tab_(TAB, HEAD); }
+
+function tab_(name, head) {
+  var book = SpreadsheetApp.getActiveSpreadsheet(), sheet = book.getSheetByName(name);
   if (!sheet) {
-    sheet = book.insertSheet(TAB);
-    sheet.appendRow(HEAD);
+    sheet = book.insertSheet(name);
+    sheet.appendRow(head);
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, HEAD.length).setFontWeight('bold');
+    sheet.getRange(1, 1, 1, head.length).setFontWeight('bold');
   }
   return sheet;
 }

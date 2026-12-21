@@ -193,3 +193,9 @@ li { margin-bottom: 4px; }
 #exag3d svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #exag3d[aria-pressed="true"] { background: var(--yellow); color: var(--panel); }
 #stage3d .ver { top: 56px; left: 12px; }
+
+/* v1.38: Stand here / Back (and Save view in edit mode), under the photo card, as wide as it; top set by site.js (standUI) */
+#stand3d { position: absolute; z-index: 1; right: 12px; width: min(320px, 56%); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+#stand3d[hidden], #stand3d button[hidden] { display: none; }
+#stand3d button { height: 36px; padding: 0 4px; background: rgba(0,0,0,.8); color: var(--yellow); border: 1px solid var(--yellow); font: inherit; cursor: pointer; }
+#stand3d button:hover { background: var(--yellow); color: var(--panel); }

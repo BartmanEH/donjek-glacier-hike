@@ -1,4 +1,4 @@
-// 3D view of the route: the topo map laid over the real terrain, at true scale (1 unit = 1 km, heights not exaggerated).
+// 3D view of the route: the topo map laid over the real terrain, 1 unit = 1 km (heights true unless the height button stretches them, v1.37), sun-shaded (v1.38).
 // Terrain: img/terrain (tools/make_terrain.py). Library: three.js r170 in lib/.
 import * as THREE from './lib/three.module.min.js';
 import { OrbitControls } from './lib/OrbitControls.js';
@@ -62,6 +62,33 @@ export async function create(stage, route, sign, photos) {
   };
   const at = (p, up) => { const u = p[0] / MAPW, v = p[1] / MAPH; return new THREE.Vector3((u - 0.5) * WX, heightAt(u, v) + up, (v - 0.5) * WZ); };
 
+  // v1.38: sun shading. The terrain was lit only by the picture on it (the satellite's, taken from above), so a 40 degree scree face
+  // looked as flat as the valley floor. WHY: Bart, 2026-12-21, of photo 33 in Atlas Pass: "it's so steep, i'm still not getting that impression".
+  // NOW: each point's tilt toward a sun in the south-south-west, 35 degrees up (summer afternoon there), lightens or darkens it; flat ground
+  // keeps its colour. The normals are worked out from the height grid; the shader stretches them with the height button (world.scale.y).
+  const SUN = new THREE.Vector3(-0.41, 0.574, 0.709).normalize(), SUN_D = 0.85, SUN_A = 1 - SUN_D * SUN.y;
+  const sunlit = mat => {
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSun;').replace('#include <project_vertex>',
+        `#include <project_vertex>
+        vec3 sn = normalize(vec3(normal.x, normal.y / modelMatrix[1][1], normal.z));
+        vSun = ${SUN_A.toFixed(4)} + ${SUN_D.toFixed(4)} * max(dot(sn, vec3(${SUN.x.toFixed(4)}, ${SUN.y.toFixed(4)}, ${SUN.z.toFixed(4)})), 0.0);`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSun;')
+        .replace('#include <opaque_fragment>', 'outgoingLight *= vSun;\n#include <opaque_fragment>');
+    };
+    mat.customProgramCacheKey = () => 'sun';
+    return mat;
+  };
+  const gridNormals = (nx, ny, get, dx, dz) => {      // get(i, j): height in km
+    const n = new Float32Array(nx * ny * 3);
+    for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(nx - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(ny - 1, j + 1);
+      const gx = (get(i1, j) - get(i0, j)) / ((i1 - i0) * dx), gz = (get(i, j1) - get(i, j0)) / ((j1 - j0) * dz), l = Math.hypot(gx, 1, gz);
+      n[k * 3] = -gx / l; n[k * 3 + 1] = 1 / l; n[k * 3 + 2] = -gz / l;
+    }
+    return n;
+  };
+
   // terrain
   const pos = new Float32Array(N * M * 3), uv = new Float32Array(N * M * 2), idx = new Uint32Array((N - 1) * (M - 1) * 6);
   for (let j = 0, k = 0; j < M; j++) for (let i = 0; i < N; i++, k++) {
@@ -79,13 +106,14 @@ export async function create(stage, route, sign, photos) {
   const land = new THREE.BufferGeometry();
   land.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   land.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  land.setAttribute('normal', new THREE.BufferAttribute(gridNormals(N, M, (i, j) => h[j * N + i] / 1000, WX / (N - 1), WZ / (M - 1)), 3));      // v1.38
   land.setIndex(new THREE.BufferAttribute(idx, 1));
   // v1.37: once on the graphics card the big arrays are let go (heights come from h); the bounds are worked out first
   const letGo = g => { g.computeBoundingSphere(); g.computeBoundingBox(); Object.values(g.attributes).concat(g.index || []).forEach(a => a.onUpload(function () { this.array = null; })); };
   letGo(land);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const landMat = new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const landMat = sunlit(new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   world.add(new THREE.Mesh(land, landMat));
   let satTex = null;   // v1.9: the satellite picture (a canvas from site.js), made into a texture once
 
@@ -107,8 +135,9 @@ export async function create(stage, route, sign, photos) {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(t, 2)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(gridNormals(TW, TH, (i, j) => toeH[j * TW + i] / 10000, WX / (N - 1) / TOE.K, WZ / (M - 1) / TOE.K), 3));      // v1.38
     g.setIndex(new THREE.BufferAttribute(x, 1));
-    toe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    toe = new THREE.Mesh(g, sunlit(new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
     world.add(toe);
   };
   const showToe = on => {
@@ -125,9 +154,8 @@ export async function create(stage, route, sign, photos) {
   for (let j = 0, k = 0; j < MB; j++) for (let i = 0; i < NB; i++, k++) {
     bpos[k * 3] = ((i - B) / (N0 - 1) - 0.5) * WX; bpos[k * 3 + 1] = hb[k] / 1000; bpos[k * 3 + 2] = ((j - B) / (M0 - 1) - 0.5) * WZ;
     buv[k * 2] = i / (NB - 1); buv[k * 2 + 1] = 1 - j / (MB - 1);
-    const e = hb[j * NB + Math.min(NB - 1, i + 1)] - hb[j * NB + Math.max(0, i - 1)], n = hb[Math.min(MB - 1, j + 1) * NB + i] - hb[Math.max(0, j - 1) * NB + i];
-    const lit = Math.max(0.35, Math.min(1.25, 0.85 - (e - n) / 2 / 84 * 0.9));      // light from the north-west; 84 m = two points
-    bcol[k * 3] = 0.46 * lit; bcol[k * 3 + 1] = 0.44 * lit; bcol[k * 3 + 2] = 0.36 * lit;
+    // v1.38: one earth colour; the sun shading (below) gives the relief. BEFORE: its own relief, lit from the north-west, in these colours.
+    bcol[k * 3] = 0.4; bcol[k * 3 + 1] = 0.38; bcol[k * 3 + 2] = 0.31;
   }
   const bidx = [];
   for (let j = 0; j < MB - 1; j++) for (let i = 0; i < NB - 1; i++) {
@@ -138,7 +166,8 @@ export async function create(stage, route, sign, photos) {
   const ring = new THREE.BufferGeometry();
   ring.setAttribute('position', new THREE.BufferAttribute(bpos, 3)); ring.setAttribute('uv', new THREE.BufferAttribute(buv, 2));
   ring.setAttribute('color', new THREE.BufferAttribute(bcol, 3)); ring.setIndex(new THREE.BufferAttribute(new Uint32Array(bidx), 1));
-  const ringMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  ring.setAttribute('normal', new THREE.BufferAttribute(gridNormals(NB, MB, (i, j) => hb[j * NB + i] / 1000, WX / (N0 - 1), WZ / (M0 - 1)), 3));      // v1.38
+  const ringMat = sunlit(new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   letGo(ring);
   world.add(new THREE.Mesh(ring, ringMat));
   let ringTex = null;
@@ -305,7 +334,7 @@ export async function create(stage, route, sign, photos) {
   let back = 1, lift = 0;
   const tell = () => {
     const i = Math.round(t), leg = nights.filter(n => n <= i).length;
-    listener({ flying, speed, at: t / (L - 1), leg, km: t * STEP, metres: Math.round(profile[Math.min(L - 1, i)] / 10) * 10, started: dot.visible, camp: campNow });
+    listener({ flying, speed, at: t / (L - 1), leg, km: t * STEP, metres: Math.round(profile[Math.min(L - 1, i)] / 10) * 10, started: dot.visible, camp: campNow, standing: !!stood });
   };
   const chase = (dt, jump) => {
     const here = pick(path, t), mid = pick(smooth, t), ahead = pick(smooth, Math.min(L - 1.01, t + 14)), behind = pick(smooth, Math.max(0, t - 6));
@@ -411,6 +440,62 @@ export async function create(stage, route, sign, photos) {
   renderer.domElement.addEventListener('pointerup', tipUp);
   renderer.domElement.addEventListener('pointercancel', tipUp);
 
+  // v1.38: "Stand here": the camera on a photo's spot at eye height, as the photographer stood. A drag turns the head (the picture follows
+  // the finger, as in Street View), a pinch or the wheel zooms the lens (1x to 8x); the orbit controls are off meanwhile. Back puts the
+  // camera where it was. WHY: Bart, 2026-12-21, of photo 33: from above "i'm still not getting that impression" of how steep it is.
+  // The facing comes from the photo's saved view (edit mode, Save view; the sheet's "Photo views" tab); without one, along the trail.
+  let stood = null, look = { yaw: 0, pitch: 0 };          // stood: the view to go back to; yaw from north toward east, pitch up, radians
+  const EYE = 0.02;                                       // 20 m: above the trail line (drawn 15 m up) and the 21 m grid's bumps
+  const aim = () => {
+    const c = Math.cos(look.pitch);
+    camera.lookAt(camera.position.x + Math.sin(look.yaw) * c, camera.position.y + Math.sin(look.pitch), camera.position.z - Math.cos(look.yaw) * c);
+    dirty = true;
+  };
+  const standLens = z => { camera.zoom = Math.max(1, Math.min(8, z)); camera.updateProjectionMatrix(); fitFlags(); dirty = true; };
+  const standAt = photo => {
+    if (flying) fly(false);
+    if (!stood) stood = { pos: camera.position.clone(), target: controls.target.clone(), zoom: camera.zoom };
+    controls.enabled = false;
+    const spot = photo.camp ? route.camps[photo.camp - 1] : photo.at, v = photo.view;
+    camera.position.copy(at(spot, EYE)); camera.near = 0.002;
+    if (v) look = { yaw: v.heading * Math.PI / 180, pitch: v.pitch * Math.PI / 180 };
+    else {                                                // along the trail, level
+      const s = stops.find(q => q.photo === photo), i = s ? s.i : near(path, km(spot), 0), a = path[i], b = path[Math.min(L - 1, i + 8)];
+      look = { yaw: Math.atan2(b[0] - a[0], -(b[1] - a[1])), pitch: 0 };
+    }
+    standLens(v && v.zoom || 1); aim(); tell();
+  };
+  const standBack = back => {                             // back: to the view before; else the orbit view carries on from here
+    if (!stood) return;
+    camera.near = 0.02;
+    if (back) { camera.position.copy(stood.pos); controls.target.copy(stood.target); camera.zoom = stood.zoom; }
+    else { const d = new THREE.Vector3(); camera.getWorldDirection(d); d.y = 0; d.setLength(1); controls.target.copy(camera.position).add(d); controls.target.y = ground(controls.target.x, controls.target.z); }
+    camera.updateProjectionMatrix(); fitFlags();
+    stood = null; controls.enabled = !flying; controls.rotateSpeed = controls.panSpeed = 1 / camera.zoom; controls.update(); dirty = true; tell();
+  };
+  const eyes = new Map();
+  let eyeGap = null;
+  const eyeSpread = () => { const [a, b] = [...eyes.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (!stood) return;
+    eyes.set(e.pointerId, [e.clientX, e.clientY]);
+    try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* keeps working without */ }
+    eyeGap = eyes.size === 2 ? eyeSpread() : null;
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!stood || !eyes.has(e.pointerId)) return;
+    const was = eyes.get(e.pointerId); eyes.set(e.pointerId, [e.clientX, e.clientY]);
+    if (eyes.size === 2) { const d = eyeSpread(); if (eyeGap && d > 10) standLens(camera.zoom * d / eyeGap); eyeGap = d; return; }
+    if (eyes.size > 2) return;
+    const k = camera.fov * Math.PI / 180 / hgt / camera.zoom;      // a finger moves the picture as far as itself
+    look.yaw -= (e.clientX - was[0]) * k; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + (e.clientY - was[1]) * k)); aim();
+  });
+  ['pointerup', 'pointercancel'].forEach(n => renderer.domElement.addEventListener(n, e => { eyes.delete(e.pointerId); eyeGap = eyes.size === 2 ? eyeSpread() : null; }));
+  renderer.domElement.addEventListener('wheel', e => {
+    if (!stood) return;
+    e.preventDefault(); standLens(camera.zoom * Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.002));
+  }, { passive: false });
+
   let running = false, dirty = true, w = 0, hgt = 0, first = true;
   // signs, flags and the dot keep their size on screen; v1.30: also at any lens zoom (BEFORE: they grew with it)
   const fitFlags = () => {
@@ -475,6 +560,7 @@ export async function create(stage, route, sign, photos) {
   };
   let placed = false;
   function fly(on) {
+    if (on && stood) standBack(false);      // v1.38
     if (on && t >= L - 1.02) t = 0;
     const jump = on && (!dot.visible || t === 0 || placed);        // placed (v1.34): the dot was moved without the camera
     placed = false;
@@ -507,6 +593,10 @@ export async function create(stage, route, sign, photos) {
       dirty = false; renderer.render(scene, camera);
       return;
     }
+    if (stood) {                                         // v1.38: standing: no orbit controls, names and flags all shown
+      if (dirty) { names.forEach(sp => { sp.visible = true; }); showPins(true); dirty = false; renderer.render(scene, camera); }
+      return;
+    }
     controls.target.x = Math.max(-EX / 2, Math.min(EX / 2, controls.target.x));      // v1.35: the border too (was WX, WZ)
     controls.target.z = Math.max(-EZ / 2, Math.min(EZ / 2, controls.target.z));
     controls.update();
@@ -527,7 +617,8 @@ export async function create(stage, route, sign, photos) {
       const was = ex; ex = k; world.scale.y = k;
       restand(); setPins(); drawTrail(); fitFlags();
       if (dot.visible) dot.position.y = ground(dot.position.x, dot.position.z) + 0.02;
-      controls.target.y *= k / was; camera.position.y *= k / was; controls.update();
+      if (stood) { camera.position.y = ground(camera.position.x, camera.position.z) + EYE; stood.pos.y *= k / was; stood.target.y *= k / was; aim(); }      // v1.38
+      else { controls.target.y *= k / was; camera.position.y *= k / was; controls.update(); }
       dirty = true;
     },
     setBorder(canvas) {      // v1.35: the border's satellite picture (a canvas of EDGE from site.js)
@@ -579,7 +670,7 @@ export async function create(stage, route, sign, photos) {
       return { at: toMap(path[pick]), day: nights.filter(n => n < pick).length + 1, km: pick * STEP };
     },
     refresh() { setPins(); size(); dirty = true; },
-    goTo(photo) { const s = stops.find(q => q.photo === photo); if (flying) fly(false); t = Math.min(L - 1.01, s.i); dot.visible = true; chase(0, true); return s.i * STEP; },
+    goTo(photo) { const s = stops.find(q => q.photo === photo); if (flying) fly(false); standBack(false); t = Math.min(L - 1.01, s.i); dot.visible = true; chase(0, true); return s.i * STEP; },
     onFlight(f, p) { listener = f; passed = p; tell(); },
     // the photo flag or camp sign under a point on the screen
     hit(x, y) {
@@ -598,13 +689,17 @@ export async function create(stage, route, sign, photos) {
       return best;
     },
     toggle() { fly(!flying); },
+    standAt,                                              // v1.38
+    standBack() { standBack(true); },
+    get standing() { return !!stood; },
+    standView() { return { heading: Math.round(((look.yaw * 180 / Math.PI) % 360 + 360) % 360 * 10) / 10, pitch: Math.round(look.pitch * 1800 / Math.PI) / 10, zoom: Math.round(camera.zoom * 100) / 100 }; },
     faster(k) { speed = Math.min(8, Math.max(0.25, speed * k)); tell(); },
     setPause(sec) { pauseSec = sec; if (!sec) { hold = 0; campNow = 0; } },
     // v1.34: keep = only the dot moves, the view stays (a tap on the trail when not flying); "Fly the trail" then starts there with the camera
     // behind it. BEFORE: the camera always jumped behind the dot. WHY: Bart, 2026-12-20, "1 and 2". The elevation profile still jumps the camera.
     seek(f, keep) { t = Math.max(0, Math.min(1, f)) * (L - 1.01); hold = 0; campNow = 0; dot.visible = true;
       if (keep && !flying) { const p = pick(path, t); dot.position.set(p[0], ground(p[0], p[1]) + 0.02, p[1]); placed = true; dirty = true; tell(); }
-      else chase(0, true);
+      else { standBack(false); chase(0, true); }
       const s = stops.filter(q => q.photo && q.i <= t + 2 && q.i > t - 12).pop();       // a photo from the last 600 m
       passed(s ? s.photo : null, s && s.camp || 0, true);
     },

@@ -593,12 +593,14 @@
     }
     tick(f);
     drawProfile();
+    standUI();
   }
   // Photos along the way: each stays up at least 2 seconds, and at most 7 when nothing follows. Camps come first, for their 3 seconds.
   var card = $('card3d'), queue = [], shown = null, since = 0, lastTick = 0, NIGHT = ['June 26', 'June 27', 'June 28', 'June 29', 'June 30', 'July 1', 'July 2', 'July 3'];
   function put(q) {
     shown = q; since = 0;
     card.hidden = !q;
+    standUI();
     if (!q) return;
     var im = card.querySelector('img'), text = card.querySelector('span');
     im.hidden = !q.photo;
@@ -609,6 +611,35 @@
     card.style.cursor = q.photo ? '' : 'default';
     var x = document.createElement('i'); x.className = 'x'; x.textContent = '×'; x.title = 'Put away'; card.append(x);
   }
+  // v1.38: "Stand here" under the photo card: the 3D camera at eye height on the photo's spot (view3d.js standAt), then "Back". In edit
+  // mode also "Save view": the way it faces goes to the sheet (Photo views tab), so everybody stands facing that way.
+  // WHY: Bart, 2026-12-21: photo 33's scree slope in Atlas Pass doesn't look steep from above; "1 and 2" (sun shading, and this).
+  var standing = null;      // the photo stood at
+  function standUI() {
+    var on = !!(scene3 && scene3.standing), p = shown && shown.photo, bar = $('stand3d');
+    if (!on) standing = null;
+    bar.hidden = !on && !p;
+    if (bar.hidden) return;
+    $('standGo').textContent = on ? 'Back' : 'Stand here';
+    $('standGo').title = on ? 'Back to the view before' : 'See it at eye level from where the photo was taken';
+    $('standSave').hidden = !(EDIT && on);
+    bar.style.top = (card.hidden ? 12 : card.offsetTop + card.offsetHeight + 6) + 'px';
+  }
+  new ResizeObserver(standUI).observe(card);
+  $('standGo').addEventListener('click', function () {
+    if (!scene3) return;
+    if (scene3.standing) { scene3.standBack(); return; }
+    if (!shown || !shown.photo) return;
+    standing = shown.photo; scene3.standAt(standing);
+    say3('Drag to look around, pinch or scroll to zoom the lens. Back returns to the view before.');
+  });
+  $('standSave').addEventListener('click', function () {
+    if (!standing) return;
+    var v = scene3.standView(), p = standing;
+    p.view = v;
+    save({ action: 'view', photo: p.photo, title: p.title, heading: v.heading, pitch: v.pitch, zoom: v.zoom }, 'Saved the view of ' + p.title + ': facing ' + Math.round(v.heading) + '°');
+  });
+  function say3(t) { if (!EDIT) $('cap3d').textContent = t; }
   // v1.24: the camera button (top right) turns the cards off and on, remembered on this device. WHY: Bart, 2026-12-20, after Brian's
   // question: "add a way to turn photo cards off while flying". Off: no cards at all; the flags on the ground still open photos.
   var cardsOn = true;
@@ -684,7 +715,7 @@
   // v1.34: no tap after a gesture with two or more fingers (iPhone can send one when they lift)
   var touching = 0, multi = false;
   $('stage3d').addEventListener('pointerdown', function (e) {
-    if ($('exag3d').contains(e.target)) { down = null; return; }      // v1.37: the height button is no tap on the map
+    if ($('exag3d').contains(e.target) || $('stand3d').contains(e.target)) { down = null; return; }      // v1.37: the height button is no tap on the map; v1.38: nor Stand here
     if (e.pointerType === 'touch') { if (!touching) multi = false; if (++touching > 1) multi = true; } else multi = false;
     down = card.contains(e.target) || $('cards3d').contains(e.target) ? null : [e.clientX, e.clientY];
   }, true);
@@ -724,10 +755,12 @@
     });
     refreshMaps();
   }
+  // v1.38: the way each photo faces when stood at ("Stand here"), from the sheet's Photo views tab; older sheets send none
+  function applyViews(v) { if (v && route) route.photos.forEach(function (p) { if (v[p.photo]) p.view = v[p.photo]; }); }
   function setPlace(p, to) { p.at = to.at; p.day = to.day; if (to.camp) p.camp = to.camp; else delete p.camp; }
   function refreshMaps() { if (scene3) { scene3.refresh(); drawProfile(); } if (mv.open) redraw(); buttons(); }
   function livePlaces() {
-    if (PLACES) fetch(PLACES).then(function (a) { return a.json(); }).then(function (d) { if (d.ok && !waiting) applyPlaces(d.places); }).catch(function () { /* the published places stay */ });
+    if (PLACES) fetch(PLACES).then(function (a) { return a.json(); }).then(function (d) { if (d.ok && !waiting) { applyPlaces(d.places); applyViews(d.views); } }).catch(function () { /* the published places stay */ });
   }
   // One request at a time, so moves land in the order they were made.
   function send(q) {
@@ -740,6 +773,7 @@
       waiting--;
       if (d.log) log = d.log;
       if (d.places && !waiting) { places = null; applyPlaces(d.places); }
+      if (d.views) applyViews(d.views);
       if (d.error === 'wrong code') { who = null; ask('That code is not right. Try again.'); }
       if (!d.ok) throw new Error(d.error);
       return d;
