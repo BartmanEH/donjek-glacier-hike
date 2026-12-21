@@ -316,7 +316,7 @@ export async function create(stage, route, sign, photos) {
   renderer.domElement.addEventListener('pointermove', e => {
     if (!flying || !fingers.has(e.pointerId)) return;
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pinch && fingers.size === 2) { const d = spread(); if (d > 10) { back = Math.max(0.4, Math.min(4, back * pinch / d)); pinch = d; } return; }
+    if (pinch && fingers.size === 2) { const d = spread(); if (d > 10) { lens(d / pinch); pinch = d; } return; }
     if (dragY === null) return;
     lift = Math.max(-0.35, Math.min(0.8, lift + (dragY - e.clientY) * 0.004)); dragY = e.clientY;
   });
@@ -325,12 +325,23 @@ export async function create(stage, route, sign, photos) {
   renderer.domElement.addEventListener('pointercancel', lift_off);
   renderer.domElement.addEventListener('wheel', e => {
     if (!flying) return;
-    e.preventDefault(); back = Math.max(0.4, Math.min(4, back * Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * 0.002)));
+    e.preventDefault(); lens(Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.002));
   }, { passive: false });
+  // v1.26: while flying, a pinch or the wheel zooms like a lens (camera.zoom, 1 to 4x out to 0.5x), so the view angle stays.
+  // BEFORE (v1.15, v1.24): they moved the camera nearer or further behind the dot (back). WHY: Bart, 2026-12-20, on his phone: "pinch out seems
+  // to be tilt not zoom out": the camera's height follows the ridges, not the distance, so moving back mostly lowered the angle.
+  const lens = f => { camera.zoom = Math.max(0.5, Math.min(4, camera.zoom * f)); camera.updateProjectionMatrix(); dirty = true; };
+  const unzoom = () => {     // when the flight stops: the same framing with a normal lens, so dragging and pinching work as usual
+    if (camera.zoom === 1) return;
+    const d = camera.position.clone().sub(controls.target);
+    camera.position.copy(controls.target).add(d.divideScalar(camera.zoom));
+    camera.zoom = 1; camera.updateProjectionMatrix(); controls.update(); dirty = true;
+  };
   function fly(on) {
     if (on && t >= L - 1.02) t = 0;
     const jump = on && (!dot.visible || t === 0);
     if (!on) { hold = 0; campNow = 0; }
+    if (!on) unzoom();
     flying = on; controls.enabled = !on; then = performance.now();
     if (on) { dot.visible = true; chase(0, jump); } else tell();
     dirty = true;
@@ -437,7 +448,7 @@ export async function create(stage, route, sign, photos) {
     },
     zoom(f) {
       // BEFORE v1.15: nothing while flying. WHY: Bart, 2026-12-20: "the +/- buttons are inactive while flying". NOW: nearer/further behind the dot.
-      if (flying) { back = Math.max(0.4, Math.min(4, back * f)); return; }
+      if (flying) { lens(1 / f); return; }
       const d = camera.position.clone().sub(controls.target), l = Math.min(controls.maxDistance, Math.max(controls.minDistance, d.length() * f));
       camera.position.copy(controls.target).add(d.setLength(l)); dirty = true;
     }
