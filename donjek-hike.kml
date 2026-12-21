@@ -2,7 +2,7 @@
 <kml xmlns="http://www.opengis.net/kml/2.2">
 <Document>
 <name>Donjek Glacier hike, 2003</name>
-<description><![CDATA[The 9-day loop from Burwash Creek to the Donjek Glacier and back over Atlas Pass. Site: <a href="https://bartmaneh.github.io/donjek-glacier-hike/">https://bartmaneh.github.io/donjek-glacier-hike/</a>]]></description>
+<description>The 9-day loop from Burwash Creek to the Donjek Glacier and back over Atlas Pass. Site: https://bartmaneh.github.io/donjek-glacier-hike/</description>
 <LookAt><longitude>-139.262</longitude><latitude>61.205</latitude><altitude>0</altitude><heading>225</heading><tilt>70</tilt><range>9000</range><altitudeMode>relativeToGround</altitudeMode></LookAt>
 <Style id="trail"><LineStyle><color>ff0000e0</color><width>4</width></LineStyle></Style>
 <Style id="camp"><IconStyle><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/campground.png</href></Icon></IconStyle></Style>

@@ -39,12 +39,13 @@ for p in photos:
     else: lat, lon = p['at']
     thumb = SITE + f.replace('photos/', 'thumbs/')
     pics.append(mark(name, 'photo', lat, lon, f'<a href="{SITE + f}"><img src="{thumb}" width="320"></a><br>{x(text)}'))
+# 2026-12-21 BEFORE: the document's description had an <a href> link. WHY: Google Earth on the web shows that code as text. NOW: the plain address.
 line = ' '.join(f'{q[1]:.5f},{q[0]:.5f},0' for q in walk)
 kml = f'''<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
 <Document>
 <name>Donjek Glacier hike, 2003</name>
-<description><![CDATA[The 9-day loop from Burwash Creek to the Donjek Glacier and back over Atlas Pass. Site: <a href="{SITE}">{SITE}</a>]]></description>
+<description>The 9-day loop from Burwash Creek to the Donjek Glacier and back over Atlas Pass. Site: {SITE}</description>
 <LookAt><longitude>-139.262</longitude><latitude>61.205</latitude><altitude>0</altitude><heading>225</heading><tilt>70</tilt><range>9000</range><altitudeMode>relativeToGround</altitudeMode></LookAt>
 <Style id="trail"><LineStyle><color>ff0000e0</color><width>4</width></LineStyle></Style>
 <Style id="camp"><IconStyle><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/campground.png</href></Icon></IconStyle></Style>
