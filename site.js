@@ -448,6 +448,34 @@
     toePic = Promise.all(jobs).then(function () { return c; }, function () { toePic = null; return null; });      // without it the toe keeps the big picture
     return toePic;
   }
+  // v1.35: the satellite picture for the 3D view's 5 km border (scene3.edge, in web-map metres), one level coarser than the map's own
+  // (two on iPhone and iPad, to stay under Safari's canvas limit); tiles wholly inside the map's frame are skipped, the map covers them.
+  // 2012 has no coarse tiles, so its border is the 2000 picture, as in the map's own picture when zoomed out.
+  var ringPic = null;
+  function borderPicture() {
+    var yr = year === '2012' ? '2000' : year;
+    if (ringPic && ringPic.year === yr) return ringPic;
+    var E = scene3.edge, z = Math.min(satLevel() - 1, YEARS[yr].max), T = 2 * WORLD / Math.pow(2, z), k = 256 / T, c = document.createElement('canvas'), g = c.getContext('2d'), jobs = [], mine;
+    c.width = Math.round(E.w * k); c.height = Math.round(E.h * k);
+    for (var j = Math.floor((WORLD - E.y) / T); j <= Math.floor((WORLD - E.y + E.h) / T); j++)
+      for (var i = Math.floor((WORLD + E.x) / T); i <= Math.floor((WORLD + E.x + E.w) / T); i++) {
+        var x0 = i * T - WORLD, y0 = WORLD - j * T;      // the tile's west and north edges
+        if (x0 >= -15546880 && x0 + T <= -15491220 && y0 <= 8721044 && y0 - T >= 8656196) continue;
+        jobs.push(new Promise(function (ok) {
+          var im = new Image(), a = Math.round((x0 - E.x) * k), b = Math.round((E.y - y0) * k);
+          im.crossOrigin = 'anonymous';
+          im.onload = function () { if (ringPic === mine) g.drawImage(im, a, b, 257, 257); ok(); };
+          im.onerror = function () { ok(); };      // a missing tile stays dark
+          im.src = tileUrl(yr, z, j, i);
+        }));
+      }
+    ringPic = mine = { year: yr, canvas: c, done: Promise.all(jobs).then(function () { return c; }) };
+    return mine;
+  }
+  function showBorder() {
+    var p = borderPicture();
+    p.done.then(function (c) { if (ringPic === p && scene3) scene3.setBorder(c); });
+  }
   var sat3Year = null;      // the year now on the terrain
   function show3(on) {      // the label says what a click switches to
     var b = $('sat3d'), want = year;
@@ -456,7 +484,8 @@
     (on ? satPicture().done : Promise.resolve(null)).then(function (c) {
       var wall = on && want === '2019';      // the ice stood elsewhere in the older pictures, and the topo map is older too
       scene3.setMap(c); scene3.setToe(wall, wall ? toePicture(scene3.toeFrame) : null).catch(function () { /* the toe stays coarse */ });
-      sat3Year = on ? want : null; b.setAttribute('aria-pressed', on); $('credit3d').hidden = !on;
+      sat3Year = on ? want : null; b.setAttribute('aria-pressed', on); $('credit3d').hidden = false;      // v1.35: Esri's border shows in Topo too (BEFORE: hidden on Topo)
+      showBorder();      // v1.35: the border is satellite in both modes (the topo map covers only the map's frame)
     }).catch(function () { on = sat3Year !== null; $('cap3d').textContent = 'The satellite picture could not be loaded.'; }).then(function () {
       b.disabled = false; $('year3d').disabled = !on; b.textContent = on ? 'Topo' : 'Satellite';
       if (on && sat3Year && sat3Year !== year) setYear(sat3Year);      // a year that failed: back to the one shown

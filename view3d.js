@@ -11,13 +11,19 @@ const N = 640, M = 746, MAPW = 4800, MAPH = 5592;
 // a 100 m ramp of the 45 m ice wall; toe.bin (tools/make_toe.py) splits cells I..I+NX, J..J+NY in K: every 6 m. Heights of 2019-09-08, so only with that year's picture.
 const TOE = { I: 160, J: 534, NX: 100, NY: 120, K: 7 };
 const WX = 55.66 * 0.48064, WZ = 64.848 * 0.48064;   // km on the ground: web-map metres x cos(61.27 deg)
+// v1.35: a 5 km border around the map (Bart, 2026-12-21: "it looks very cut off"): border.bin (tools/make_border.py), the same grid grown by B
+// points (about 42 m apart) on every side. The map's own terrain is unchanged; the border is a ring of its own that meets it point for point.
+const B = 120, NB = N + 2 * B, MB = M + 2 * B, EX = WX * (NB - 1) / (N - 1), EZ = WZ * (MB - 1) / (M - 1);
+// the border's frame in web-map metres (west, north, width, height), for its satellite picture
+const EDGE = { x: -15546880 - B * 55660 / (N - 1), y: 8721044 + B * 64848 / (M - 1), w: 55660 * (NB - 1) / (N - 1), h: 64848 * (MB - 1) / (M - 1) };
 
 export async function create(stage, route, sign, photos) {
-  const [buf, tex] = await Promise.all([
+  const [buf, tex, bbuf] = await Promise.all([
     fetch('img/terrain/heights.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
-    new THREE.TextureLoader().loadAsync('img/terrain/topo.webp')
+    new THREE.TextureLoader().loadAsync('img/terrain/topo.webp'),
+    fetch('img/terrain/border.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
   ]);
-  const h = new Uint16Array(buf);
+  const h = new Uint16Array(buf), hb = new Uint16Array(bbuf);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   stage.append(renderer.domElement);
@@ -35,6 +41,11 @@ export async function create(stage, route, sign, photos) {
         const i = a | 0, j = b | 0, f = a - i, g = b - j, o = j * TW + i;
         return ((toeH[o] * (1 - f) + toeH[o + 1] * f) * (1 - g) + (toeH[o + TW] * (1 - f) + toeH[o + TW + 1] * f) * g) / 10000;
       }
+    }
+    if (u < 0 || u > 1 || v < 0 || v > 1) {      // v1.35: in the border
+      const a = Math.min(NB - 1.001, Math.max(0, u * (N - 1) + B)), b = Math.min(MB - 1.001, Math.max(0, v * (M - 1) + B));
+      const i = a | 0, j = b | 0, f = a - i, g = b - j, o = j * NB + i;
+      return ((hb[o] * (1 - f) + hb[o + 1] * f) * (1 - g) + (hb[o + NB] * (1 - f) + hb[o + NB + 1] * f) * g) / 1000;
     }
     const a = Math.min(N - 1.001, Math.max(0, u * (N - 1))), b = Math.min(M - 1.001, Math.max(0, v * (M - 1)));
     const i = a | 0, j = b | 0, f = a - i, g = b - j, o = j * N + i;
@@ -97,14 +108,36 @@ export async function create(stage, route, sign, photos) {
     dirty = true;
   };
 
-  // cut sides, so it looks like a solid block
+  // v1.35: the 5 km border, a ring around the map's terrain (cells inside it are left out). Shaded relief until its satellite picture comes.
+  const bpos = new Float32Array(NB * MB * 3), buv = new Float32Array(NB * MB * 2), bcol = new Float32Array(NB * MB * 3);
+  for (let j = 0, k = 0; j < MB; j++) for (let i = 0; i < NB; i++, k++) {
+    bpos[k * 3] = ((i - B) / (N - 1) - 0.5) * WX; bpos[k * 3 + 1] = hb[k] / 1000; bpos[k * 3 + 2] = ((j - B) / (M - 1) - 0.5) * WZ;
+    buv[k * 2] = i / (NB - 1); buv[k * 2 + 1] = 1 - j / (MB - 1);
+    const e = hb[j * NB + Math.min(NB - 1, i + 1)] - hb[j * NB + Math.max(0, i - 1)], n = hb[Math.min(MB - 1, j + 1) * NB + i] - hb[Math.max(0, j - 1) * NB + i];
+    const lit = Math.max(0.35, Math.min(1.25, 0.85 - (e - n) / 2 / 84 * 0.9));      // light from the north-west; 84 m = two points
+    bcol[k * 3] = 0.46 * lit; bcol[k * 3 + 1] = 0.44 * lit; bcol[k * 3 + 2] = 0.36 * lit;
+  }
+  const bidx = [];
+  for (let j = 0; j < MB - 1; j++) for (let i = 0; i < NB - 1; i++) {
+    if (i >= B && i < B + N - 1 && j >= B && j < B + M - 1) continue;      // the map's own terrain
+    const a = j * NB + i;
+    bidx.push(a, a + NB, a + 1, a + 1, a + NB, a + NB + 1);
+  }
+  const ring = new THREE.BufferGeometry();
+  ring.setAttribute('position', new THREE.BufferAttribute(bpos, 3)); ring.setAttribute('uv', new THREE.BufferAttribute(buv, 2));
+  ring.setAttribute('color', new THREE.BufferAttribute(bcol, 3)); ring.setIndex(new THREE.BufferAttribute(new Uint32Array(bidx), 1));
+  const ringMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  scene.add(new THREE.Mesh(ring, ringMat));
+  let ringTex = null;
+
+  // cut sides, so it looks like a solid block (v1.35: around the border; BEFORE: around the map's own terrain)
   const rim = [], side = [], base = 0.4;
-  for (let i = 0; i < N; i++) rim.push(i);
-  for (let j = 1; j < M; j++) rim.push(j * N + N - 1);
-  for (let i = N - 2; i >= 0; i--) rim.push((M - 1) * N + i);
-  for (let j = M - 2; j >= 0; j--) rim.push(j * N);
+  for (let i = 0; i < NB; i++) rim.push(i);
+  for (let j = 1; j < MB; j++) rim.push(j * NB + NB - 1);
+  for (let i = NB - 2; i >= 0; i--) rim.push((MB - 1) * NB + i);
+  for (let j = MB - 2; j >= 0; j--) rim.push(j * NB);
   for (let k = 0; k < rim.length - 1; k++) {
-    const a = rim[k] * 3, b = rim[k + 1] * 3;
+    const a = rim[k] * 3, b = rim[k + 1] * 3, pos = bpos;
     side.push(pos[a], pos[a + 1], pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[a], base, pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[b], base, pos[b + 2], pos[a], base, pos[a + 2]);
   }
   const wall = new THREE.BufferGeometry();
@@ -310,7 +343,7 @@ export async function create(stage, route, sign, photos) {
     controls.enableDamping = mouse;
     if (!controls.enabled) return;                            // flying: the flight has its own camera
     const p = centreGround();
-    if (p && p.distanceTo(camera.position) > controls.minDistance * 1.2 && Math.abs(p.x) < WX / 2 && Math.abs(p.z) < WZ / 2) {
+    if (p && p.distanceTo(camera.position) > controls.minDistance * 1.2 && Math.abs(p.x) < EX / 2 && Math.abs(p.z) < EZ / 2) {      // v1.35: EX, EZ (was WX, WZ)
       controls.target.copy(p); controls.update(); dirty = true;
     }
   }, true);
@@ -373,10 +406,14 @@ export async function create(stage, route, sign, photos) {
     camera.aspect = w / hgt; camera.updateProjectionMatrix();
     red.resolution.set(w, hgt);
     fitFlags();
-    if (first) {          // from the south-west, over the glacier; further back on a narrow screen
+    // v1.35: from the north-east, the car nearest and the glacier at the far end, as Bart had turned it (read from his view, 2026-12-21:
+    // "this should be the starting orientation for 3D"). BEFORE: from the south-west over the glacier, camera (-0.42, 0.62, 0.66) x d
+    // around (0, 1.4, 1). Further back on a narrow screen, as before.
+    if (first) {
       first = false;
       const d = 45 * Math.max(1, 1.15 / camera.aspect);
-      camera.position.set(-0.42 * d, 0.62 * d, 0.66 * d); controls.update();
+      controls.target.set(-1.5, 1.4, 3.9);
+      camera.position.set(-1.5 + 0.511 * d, 1.4 + 0.583 * d, 3.9 - 0.632 * d); controls.update();
     }
     renderer.render(scene, camera);      // at once: resizing clears the picture
   };
@@ -451,11 +488,11 @@ export async function create(stage, route, sign, photos) {
       dirty = false; renderer.render(scene, camera);
       return;
     }
-    controls.target.x = Math.max(-WX / 2, Math.min(WX / 2, controls.target.x));
-    controls.target.z = Math.max(-WZ / 2, Math.min(WZ / 2, controls.target.z));
+    controls.target.x = Math.max(-EX / 2, Math.min(EX / 2, controls.target.x));      // v1.35: the border too (was WX, WZ)
+    controls.target.z = Math.max(-EZ / 2, Math.min(EZ / 2, controls.target.z));
     controls.update();
     const u = camera.position.x / WX + 0.5, v = camera.position.z / WZ + 0.5;   // never fly into a mountain
-    if (u > 0 && u < 1 && v > 0 && v < 1) { const low = heightAt(u, v) + 0.03; if (camera.position.y < low) { camera.position.y = low; dirty = true; } }
+    if (Math.abs(camera.position.x) < EX / 2 && Math.abs(camera.position.z) < EZ / 2) { const low = heightAt(u, v) + 0.03; if (camera.position.y < low) { camera.position.y = low; dirty = true; } }
     const roomy = w > 700 || camera.position.distanceTo(controls.target) < 28;       // on phones, names only from closer by
     names.forEach(sp => { sp.visible = roomy; });
     if (dirty) showPins(roomy);
@@ -465,6 +502,12 @@ export async function create(stage, route, sign, photos) {
   return {
     resume() { size(); if (!running) { running = true; frame(); } },
     pause() { if (flying) fly(false); running = false; },
+    edge: EDGE,
+    setBorder(canvas) {      // v1.35: the border's satellite picture (a canvas of EDGE from site.js)
+      if (ringTex) { ringTex.dispose(); ringTex = null; }
+      if (canvas) ringTex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, anisotropy: tex.anisotropy });
+      ringMat.map = ringTex; ringMat.vertexColors = !ringTex; ringMat.needsUpdate = true; dirty = true;
+    },
     setMap(canvas) {   // a canvas: satellite on the terrain; null: back to the topo map
       if (canvas && satTex && satTex.image !== canvas) { satTex.dispose(); satTex = null; }   // v1.21: another year
       if (canvas && !satTex) satTex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, anisotropy: tex.anisotropy });

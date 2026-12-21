@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Basic&amp;display=swap">
 <!-- v1.33: ?v= = the version, so every version makes phones fetch new files (Safari kept old scripts across reloads). Change all three with the footer version. -->
-<link rel="stylesheet" href="style.css?v=1.34">
+<link rel="stylesheet" href="style.css?v=1.35">
 <script>try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
 </head>
 <body>
@@ -70,9 +70,10 @@
           </dl>
         </div>
         <figure>
-          <a class="bigmap" href="img/route.jpg"><img src="img/route.jpg" width="1000" height="1165" loading="lazy" alt="Shaded topographic map with our loop in red, campsites 1 to 8 and the car"></a>
+          <!-- v1.35: the satellite map, as the big map first shows it (BEFORE: img/route.jpg, the topo map, kept for the big map's Topo button and the README). WHY: Bart, 2026-12-21: it "should maybe be the default on the webpage" -->
+          <a class="bigmap" href="img/route-sat.jpg"><img src="img/route-sat.jpg" width="1000" height="1165" loading="lazy" alt="Satellite map with our loop in red, campsites 1 to 8, the car and where the photos were taken"></a>
           <button type="button" class="btn" id="open3d">View in 3D</button>
-          <figcaption>Our route from the 2003 GPS log, campsites by number. Tap or click the map to zoom in, or see <a class="zoom" href="img/route-2003.jpg" data-title="Our original map" data-text="The 2003 map: the scanned topo map with our GPS track, and the park shaded green.">our original 2003 map</a>.</figcaption>
+          <figcaption>Our route from the 2003 GPS log, campsites by number, cameras where the photos were taken. Tap or click the map to zoom in, or see <a class="zoom" href="img/route-2003.jpg" data-title="Our original map" data-text="The 2003 map: the scanned topo map with our GPS track, and the park shaded green.">our original 2003 map</a>.</figcaption>
         </figure>
       </div>
       <h3>Camp spots</h3>
@@ -196,7 +197,7 @@
   </section>
 </main>
 
-<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.34</span></div>
+<div class="footer"><span class="note">&copy; <span id="year">2014</span><img src="img/BartmanEH.png" alt="Bart">Stassen, P.Eng.</span><span id="version">v1.35</span></div>
 
 <dialog id="mapview" aria-label="Detailed route map">
   <div id="stage"><span class="ver" aria-hidden="true"></span><canvas id="trail" role="img" aria-label="Detailed topographic map of our route"></canvas><div id="credit">Powered by Esri · Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the GIS User Community</div></div>
@@ -237,6 +238,6 @@
   <div class="ctl"><button type="button" id="prev" aria-label="Previous photo">&#8592;</button><button type="button" id="editPlace" hidden>Edit place</button><button type="button" id="close">Close</button><button type="button" id="next" aria-label="Next photo">&#8594;</button></div>
 </dialog>
 <button type="button" id="newer" popover="manual" hidden><span></span><i class="x" aria-label="Not now">×</i></button>
-<script src="site.js?v=1.34"></script>
+<script src="site.js?v=1.35"></script>
 </body>
 </html>
