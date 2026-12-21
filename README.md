@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.28: in 3D (not flying) a pinch zooms on the middle of the view instead of toward the fingers, which moved the view (Bart, on his phone). The mouse wheel still zooms toward the pointer.
+
 v1.27: when a newer version is live than the one the page loaded, a note at the top says "New version vX: tap to reload"; a tap fetches the newest files past the phone's cache and reloads, × hides it. Checked on opening and on coming back to the page (one small request each time).
 
 v1.26: while flying, a pinch or the mouse wheel now zooms like a lens (0.5x to 4x) instead of moving the camera behind the dot, which looked like a tilt on a phone (Bart). When the flight stops the zoom turns into the same view at normal zoom.

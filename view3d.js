@@ -284,6 +284,9 @@ export async function create(stage, route, sign, photos) {
   // v1.22 BEFORE: no closer than 1.5 km and 120 m above the ground. WHY: to stand before the ice wall. NOW: 300 m and 30 m.
   controls.minDistance = 0.3; controls.maxDistance = 80; controls.maxPolarAngle = 1.5;
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.screenSpacePanning = false; controls.zoomToCursor = true;
+  // v1.28: toward the pointer only for the mouse wheel; a pinch zooms on the middle of the view.
+  // BEFORE: a pinch zoomed toward the point between the fingers. WHY: Bart, 2026-12-20, on his phone: "it moves the center of map".
+  renderer.domElement.parentNode.addEventListener('pointerdown', e => { controls.zoomToCursor = e.pointerType === 'mouse'; }, true);
 
   let running = false, dirty = true, w = 0, hgt = 0, first = true;
   const size = () => {
