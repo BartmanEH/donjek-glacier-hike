@@ -11,9 +11,10 @@ const N = 640, M = 746, MAPW = 4800, MAPH = 5592;
 // a 100 m ramp of the 45 m ice wall; toe.bin (tools/make_toe.py) splits cells I..I+NX, J..J+NY in K: every 6 m. Heights of 2019-09-08, so only with that year's picture.
 const TOE = { I: 160, J: 534, NX: 100, NY: 120, K: 7 };
 const WX = 55.66 * 0.48064, WZ = 64.848 * 0.48064;   // km on the ground: web-map metres x cos(61.27 deg)
-// v1.35: a 5 km border around the map (Bart, 2026-12-21: "it looks very cut off"): border.bin (tools/make_border.py), the same grid grown by B
+// v1.35: a border around the map (5 km, 10 km from v1.36) (Bart, 2026-12-21: "it looks very cut off"): border.bin (tools/make_border.py), the same grid grown by B
 // points (about 42 m apart) on every side. The map's own terrain is unchanged; the border is a ring of its own that meets it point for point.
-const B = 120, NB = N + 2 * B, MB = M + 2 * B, EX = WX * (NB - 1) / (N - 1), EZ = WZ * (MB - 1) / (M - 1);
+// v1.36: 10 km, B = 240 (BEFORE v1.35: 120, 5 km). WHY: Bart, 2026-12-21: "expand 3D view same amount again".
+const B = 240, NB = N + 2 * B, MB = M + 2 * B, EX = WX * (NB - 1) / (N - 1), EZ = WZ * (MB - 1) / (M - 1);
 // the border's frame in web-map metres (west, north, width, height), for its satellite picture
 const EDGE = { x: -15546880 - B * 55660 / (N - 1), y: 8721044 + B * 64848 / (M - 1), w: 55660 * (NB - 1) / (N - 1), h: 64848 * (MB - 1) / (M - 1) };
 

@@ -142,6 +142,9 @@
   // Zoomable route map: wheel, pinch, buttons or double-click to zoom, drag to move. Positions are in pixels of a 4800 x 5592 map.
   // Tiles (img/topo/<level>/<x>_<y>.webp, 1200 px wide at level 0, doubling) and, over them, the live track and signs on one canvas.
   var mv = $('mapview'), stage = $('stage'), trail = $('trail'), pen = trail.getContext('2d'), W = 4800, H = 5592;
+  // v1.36: PAD map pixels (10 km) of satellite all round the map's frame, as in the 3D view (Bart, 2026-12-21: "same with 2D expand it out").
+  // x, y stay where the frame's corner is on screen; zooming out and moving now reach PAD beyond it.
+  var PAD = Math.round(240 * 4800 / 639);
   var s = 1, x = 0, y = 0, fit = 1, MAX = 4, pts = new Map(), route = null, queued = false, tiles = new Map();
   function redraw() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
   function level(z, r, load) {
@@ -176,14 +179,15 @@
     return w ? 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/' + w + '/' + z + '/' + j + '/' + i :
       'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + j + '/' + i + '?token=' + ESRI;
   }
-  function esri(yr, z, r) {
+  function esri(yr, z, r, ring) {      // ring (v1.36): only tiles reaching outside the frame
     var T = 2 * WORLD / Math.pow(2, z);
     function px(m) { return x + (m + 15546880) / 55660 * W * s; }   // metres to screen
     function py(n) { return y + (8721044 - n) / 64848 * H * s; }
-    var m0 = -15546880 + Math.max(0, -x / s) / W * 55660, m1 = -15546880 + Math.min(W, (stage.clientWidth - x) / s) / W * 55660;
-    var n0 = 8721044 - Math.max(0, -y / s) / H * 64848, n1 = 8721044 - Math.min(H, (stage.clientHeight - y) / s) / H * 64848;
+    var m0 = -15546880 + Math.max(-PAD, -x / s) / W * 55660, m1 = -15546880 + Math.min(W + PAD, (stage.clientWidth - x) / s) / W * 55660;      // v1.36: -PAD, W + PAD (was 0, W)
+    var n0 = 8721044 - Math.max(-PAD, -y / s) / H * 64848, n1 = 8721044 - Math.min(H + PAD, (stage.clientHeight - y) / s) / H * 64848;
     for (var j = Math.floor((WORLD - n0) / T); j <= Math.floor((WORLD - n1) / T); j++) for (var i = Math.floor((m0 + WORLD) / T); i <= Math.floor((m1 + WORLD) / T); i++) {
       if (none(yr, z, i)) continue;
+      if (ring && i * T - WORLD >= -15546880 && (i + 1) * T - WORLD <= -15491220 && WORLD - j * T <= 8721044 && WORLD - (j + 1) * T >= 8656196) continue;
       var key = 'e' + yr + '/' + z + '/' + j + '/' + i, im = tiles.get(key);
       if (!im) { im = new Image(); im.onload = redraw; im.src = tileUrl(yr, z, j, i); }
       tiles.delete(key); tiles.set(key, im);
@@ -202,12 +206,18 @@
     pen.imageSmoothingQuality = 'high';
     // The tiles' labels are drawn at double size, so a level is right when it is about twice as wide as the map on screen.
     var z = Math.max(0, Math.min(3, Math.round(Math.log2(W * s * 2 / 1200))));
+    // the Esri level whose pixels are at least as fine as the screen's (a map pixel is 11.596 m), a coarser one under it while loading
+    var e = Math.max(9, Math.min(17, Math.ceil(Math.log2(s * r / 11.596 * 2 * WORLD / 256))));
+    var Y = YEARS[year], under = Math.max(Y.min, e - 3), P = PAD * s * r;
+    e = Math.min(e, Y.max);
+    // v1.36: the border, satellite in both modes as in 3D (the topo map covers only the frame); 2012 has no coarse tiles, so 2000's
+    var ry = year === '2012' ? '2000' : year, re = Math.min(e, YEARS[ry].max);
+    pen.save(); pen.beginPath(); pen.rect(x * r - P, y * r - P, W * s * r + 2 * P, H * s * r + 2 * P); pen.rect(x * r, y * r, W * s * r, H * s * r); pen.clip('evenodd');
+    if (Math.max(YEARS[ry].min, re - 3) < re) esri(ry, Math.max(YEARS[ry].min, re - 3), r, true);
+    esri(ry, re, r, true);
+    pen.restore();
     if (sat) {
-      // the Esri level whose pixels are at least as fine as the screen's (a map pixel is 11.596 m), a coarser one under it while loading
-      var e = Math.max(9, Math.min(17, Math.ceil(Math.log2(s * r / 11.596 * 2 * WORLD / 256))));
       pen.save(); pen.beginPath(); pen.rect(x * r, y * r, W * s * r, H * s * r); pen.clip();
-      var Y = YEARS[year], under = Math.max(Y.min, e - 3);
-      e = Math.min(e, Y.max);
       if (Y.gaps && e < Y.min) pen.drawImage(satPicture().canvas, Math.round(x * r), Math.round(y * r), Math.round(W * s * r), Math.round(H * s * r));
       else {
         if (Y.gaps) esri('2000', 13, r);      // 2012 has no picture along the east edge
@@ -323,10 +333,10 @@
     else if (p) p.shot.click();
   });
   stage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && !e.buttons) stage.style.cursor = photoAt(e) ? 'pointer' : ''; });
-  function place() {
-    var w = stage.clientWidth, h = stage.clientHeight;
-    x = W * s <= w ? (w - W * s) / 2 : Math.min(0, Math.max(w - W * s, x));
-    y = H * s <= h ? (h - H * s) / 2 : Math.min(0, Math.max(h - H * s, y));
+  function place() {      // v1.36: within the frame and its border (BEFORE: the frame, W x H)
+    var w = stage.clientWidth, h = stage.clientHeight, EW = (W + 2 * PAD) * s, EH = (H + 2 * PAD) * s, p = PAD * s;
+    x = (EW <= w ? (w - EW) / 2 : Math.min(0, Math.max(w - EW, x - p))) + p;
+    y = (EH <= h ? (h - EH) / 2 : Math.min(0, Math.max(h - EH, y - p))) + p;
     redraw();
   }
   function zoom(f, cx, cy) {
@@ -337,22 +347,29 @@
   function middle(f) { zoom(f, stage.clientWidth / 2, stage.clientHeight / 2); }
   function refit() {
     var whole = s <= fit * 1.001;
-    fit = Math.min(stage.clientWidth / W, stage.clientHeight / H);
+    fit = Math.min(stage.clientWidth / (W + 2 * PAD), stage.clientHeight / (H + 2 * PAD));
     if (whole || s < fit) s = fit;
     place();
   }
   document.querySelector('.bigmap').addEventListener('click', function (e) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
-    var r = this.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-    getRoute().then(function (d) { route = d; redraw(); startEdit(); }, function () { /* the map still works without the track */ });
     mv.showModal();
     s = fit = 0; pts.clear();
     refit();
-    // Open at half size, centred on the spot that was clicked (the middle when opened from the keyboard).
-    if (e.detail) { x = stage.clientWidth / 2 - fx * W * 0.5; y = stage.clientHeight / 2 - fy * H * 0.5; s = 0.5; place(); }
-    else middle(0.5 / s);
+    // v1.36: opens with the whole track in view. BEFORE: at half size, centred on the spot clicked on the page's map (fx, fy).
+    // WHY: Bart, 2026-12-21: "2D view needs to start zoomed out to whole track".
+    getRoute().then(function (d) { route = d; showTrack(); startEdit(); }, function () { /* the map still works without the track */ });
   });
+  function showTrack() {
+    var a = [Infinity, Infinity, -Infinity, -Infinity], w = stage.clientWidth, h = stage.clientHeight;
+    route.track.forEach(function (seg) { seg.forEach(function (p) { a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); }); });
+    [route.car].concat(route.camps).forEach(function (p) { a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); });
+    a[0] -= 160; a[1] -= 160; a[2] += 160; a[3] += 160;      // room for the signs
+    s = Math.max(fit, Math.min(MAX, w / (a[2] - a[0]), h / (a[3] - a[1])));
+    x = w / 2 - (a[0] + a[2]) / 2 * s; y = h / 2 - (a[1] + a[3]) / 2 * s;
+    place();
+  }
   window.addEventListener('resize', function () { if (mv.open) refit(); });
   stage.addEventListener('wheel', function (e) {
     e.preventDefault();

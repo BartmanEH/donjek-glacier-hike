@@ -1,12 +1,13 @@
-"""Makes img/terrain/border.bin, the 3D view's 5 km border (v1.35; Bart, 2026-12-21: "add a tile all the way around, it looks very cut off").
-The heights of heights.bin's grid grown by B points on every side (880 x 986, uint16 metres, north-west corner first), same spacing
+"""Makes img/terrain/border.bin, the 3D view's 10 km border (v1.35 5 km; Bart, 2026-12-21: "add a tile all the way around, it looks very cut off";
+v1.36 10 km: "expand 3D view same amount again").
+The heights of heights.bin's grid grown by B points on every side (1120 x 1226, uint16 metres, north-west corner first), same spacing
 (about 42 m) and same sampling as tools/make_terrain.py; the inner 640 x 746 are copied from heights.bin, so the two meet without a seam.
 Height tiles: elevation-tiles-prod.s3.amazonaws.com/terrarium/12/<x>/<y>.png, fetched into the folder given if missing.
 Run: python3 tools/make_border.py <folder for the height tiles>"""
 import array, os, subprocess, sys, urllib.request
 D = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(D, '..', 'img', 'terrain', '')
 DEM = sys.argv[1]; os.makedirs(DEM, exist_ok=True)
-BOX = (-15546880, 8656196, -15491220, 8721044); O = 20037508.342789244; P = 2 * O / 4096 / 256; N, M, B = 640, 746, 120
+BOX = (-15546880, 8656196, -15491220, 8721044); O = 20037508.342789244; P = 2 * O / 4096 / 256; N, M, B = 640, 746, 240      # v1.36: B 240 (was 120)
 NB, MB = N + 2 * B, M + 2 * B
 DX = (BOX[2] - BOX[0]) / (N - 1); DY = (BOX[3] - BOX[1]) / (M - 1)
 tiles = {}
