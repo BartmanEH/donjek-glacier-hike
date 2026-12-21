@@ -5,6 +5,29 @@
   var first = 2014, now = new Date().getFullYear();
   if (now > first) $('year').textContent = first + '\u2013' + now;
 
+  // v1.27: a note only when a newer version is live than the one this page loaded (Bart, 2026-12-20: "a toast for version", option 2).
+  // Checked on opening and on coming back to the page; a tap fetches the newest files past the phone's cache and reloads.
+  var newer = $('newer'), FILES = ['index.html', 'site.js', 'style.css', 'view3d.js'];
+  function num(v) { return (v.match(/\d+/g) || []).map(Number); }
+  function isNewer(a, b) { a = num(a); b = num(b); for (var i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); } return false; }
+  function checkVersion() {
+    if (!window.fetch || document.hidden) return;
+    fetch('index.html?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = t.match(/id="version">([^<]+)</), have = $('version').textContent;
+      if (!m || !isNewer(m[1], have)) return;
+      newer.querySelector('span').textContent = 'New version ' + m[1] + ': tap to reload';
+      newer.hidden = false;
+      if (newer.showPopover) { try { newer.hidePopover(); } catch (e) { /* not shown yet */ } newer.showPopover(); }      // above an open map or 3D view
+    }).catch(function () { /* offline: say nothing */ });
+  }
+  newer.addEventListener('click', function (e) {
+    if (e.target.classList.contains('x')) { newer.hidden = true; if (newer.hidePopover) try { newer.hidePopover(); } catch (x) { /* fine */ } return; }
+    newer.querySelector('span').textContent = 'Loading…';
+    Promise.all(FILES.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
+  });
+  setTimeout(checkVersion, 1500);
+  document.addEventListener('visibilitychange', checkVersion);
+
   // Photo viewer. Without JavaScript the thumbnails are plain links to the full photos.
   var viewer = $('viewer'), big = $('big'), set = [], at = 0, startX = null;
   if (!viewer.showModal) return;

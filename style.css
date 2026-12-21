@@ -177,3 +177,10 @@ li { margin-bottom: 4px; }
 .cams svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ctl .cams[aria-pressed="true"] { background: var(--yellow); color: var(--panel); }
 .cams[aria-pressed="true"] .off { display: none; }
+
+/* v1.27: "New version" note, top centre (at the bottom it covered the buttons), only when a newer version is live (site.js checkVersion) */
+#newer { position: fixed; inset: 12px 0 auto; margin: 0 auto; width: max-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 12px;
+  padding: 0 6px 0 14px; height: 44px; background: var(--panel); color: var(--yellow); border: 1px solid var(--yellow); font: 17px Basic, system-ui, sans-serif; cursor: pointer; z-index: 50; box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+#newer[hidden] { display: none; }
+#newer .x { font-style: normal; font-size: 22px; width: 32px; line-height: 32px; text-align: center; color: var(--strong); }
+#newer .x:hover { color: var(--yellow); }
