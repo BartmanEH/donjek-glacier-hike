@@ -306,16 +306,51 @@ export async function create(stage, route, sign, photos) {
       controls.target.copy(p); controls.update(); dirty = true;
     }
   }, true);
+  // v1.30: when not flying, a pinch is a lens zoom, as in the flight: the middle of the picture grows and the camera stays (up to 6x).
+  // Pinching out at normal zoom moves the camera back instead, to see more. Two fingers still slide the map; one finger still turns it.
+  // BEFORE (to v1.29): a pinch moved the camera toward the middle (three.js's dolly). WHY: Bart, 2026-12-20, on his iPhone: "all pinch does
+  // is change the altitude"; he wants "whatever you're looking at, when you zoom you see more of the middle magnified".
+  controls.touches.TWO = THREE.TOUCH.PAN;
+  const tips = new Map();
+  let tipGap = null;
+  const gap = () => { const [a, b] = [...tips.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || !controls.enabled) return;
+    tips.set(e.pointerId, [e.clientX, e.clientY]); tipGap = tips.size === 2 ? gap() : null;
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!tips.has(e.pointerId) || !controls.enabled) return;
+    tips.set(e.pointerId, [e.clientX, e.clientY]);
+    if (tips.size !== 2 || !tipGap) return;
+    const d = gap(); if (d < 10) return;
+    const f = d / tipGap; tipGap = d;
+    if (f >= 1 || camera.zoom > 1) {
+      camera.zoom = Math.max(1, Math.min(6, camera.zoom * f)); camera.updateProjectionMatrix(); fitFlags();
+    } else {                                                  // out past normal: step back from the middle
+      const v = camera.position.clone().sub(controls.target);
+      camera.position.copy(controls.target).add(v.setLength(Math.min(controls.maxDistance, v.length() / f)));
+    }
+    controls.rotateSpeed = controls.panSpeed = 1 / camera.zoom;   // a finger moves the zoomed picture as far as itself
+    dirty = true;
+  });
+  const tipUp = e => { tips.delete(e.pointerId); tipGap = tips.size === 2 ? gap() : null; };
+  renderer.domElement.addEventListener('pointerup', tipUp);
+  renderer.domElement.addEventListener('pointercancel', tipUp);
 
   let running = false, dirty = true, w = 0, hgt = 0, first = true;
+  // signs, flags and the dot keep their size on screen; v1.30: also at any lens zoom (BEFORE: they grew with it)
+  const fitFlags = () => {
+    if (!hgt) return;
+    const unit = 2 * Math.tan(camera.fov * Math.PI / 360) / hgt / camera.zoom;
+    flags.forEach(([sp, a, b]) => sp.scale.set(a * unit, b * unit, 1));
+  };
   const size = () => {
     w = stage.clientWidth; hgt = stage.clientHeight;
     if (!w || !hgt) return;
     renderer.setSize(w, hgt, false);
     camera.aspect = w / hgt; camera.updateProjectionMatrix();
     red.resolution.set(w, hgt);
-    const unit = 2 * Math.tan(camera.fov * Math.PI / 360) / hgt;
-    flags.forEach(([sp, a, b]) => sp.scale.set(a * unit, b * unit, 1));
+    fitFlags();
     if (first) {          // from the south-west, over the glacier; further back on a narrow screen
       first = false;
       const d = 45 * Math.max(1, 1.15 / camera.aspect);
@@ -352,18 +387,20 @@ export async function create(stage, route, sign, photos) {
   // v1.26: while flying, a pinch or the wheel zooms like a lens (camera.zoom, 1 to 4x out to 0.5x), so the view angle stays.
   // BEFORE (v1.15, v1.24): they moved the camera nearer or further behind the dot (back). WHY: Bart, 2026-12-20, on his phone: "pinch out seems
   // to be tilt not zoom out": the camera's height follows the ridges, not the distance, so moving back mostly lowered the angle.
-  const lens = f => { camera.zoom = Math.max(0.5, Math.min(4, camera.zoom * f)); camera.updateProjectionMatrix(); dirty = true; };
+  const lens = f => { camera.zoom = Math.max(0.5, Math.min(4, camera.zoom * f)); camera.updateProjectionMatrix(); fitFlags(); dirty = true; };
   const unzoom = () => {     // when the flight stops: the same framing with a normal lens, so dragging and pinching work as usual
-    if (camera.zoom === 1) return;
+    // v1.30: only a wide lens (below 1x) is turned into stepping back; a magnified one stays, as the free view now zooms the same way
+    if (camera.zoom >= 1) { controls.rotateSpeed = controls.panSpeed = 1 / camera.zoom; return; }
     const d = camera.position.clone().sub(controls.target);
     camera.position.copy(controls.target).add(d.divideScalar(camera.zoom));
-    camera.zoom = 1; camera.updateProjectionMatrix(); controls.update(); dirty = true;
+    camera.zoom = 1; camera.updateProjectionMatrix(); fitFlags(); controls.rotateSpeed = controls.panSpeed = 1; controls.update(); dirty = true;
   };
   function fly(on) {
     if (on && t >= L - 1.02) t = 0;
     const jump = on && (!dot.visible || t === 0);
     if (!on) { hold = 0; campNow = 0; }
     if (!on) unzoom();
+    else { camera.zoom = 1; camera.updateProjectionMatrix(); fitFlags(); controls.rotateSpeed = controls.panSpeed = 1; }   // v1.30: each flight starts at 1x
     flying = on; controls.enabled = !on; then = performance.now();
     if (on) { dot.visible = true; chase(0, jump); } else tell();
     dirty = true;
