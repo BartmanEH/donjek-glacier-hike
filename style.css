@@ -152,6 +152,16 @@ li { margin-bottom: 4px; }
 .btn { display: block; width: 100%; margin-top: 8px; }
 .ctl button:hover:enabled, .btn:hover { background: var(--yellow); color: var(--panel); }
 
+/* v1.40: Google Earth card between the map and the camp spots. Text on the picture stays light in both themes. */
+.earth { margin: 24px 0; }
+.earth-pic { display: block; position: relative; overflow: hidden; border: 1px solid var(--yellow); color: #fff; text-decoration: none; }
+.earth-pic img { width: 100%; aspect-ratio: 5 / 2; object-fit: cover; transition: transform .6s; }
+.earth-pic:hover img { transform: scale(1.04); }
+.earth-pic span { position: absolute; inset: auto 0 0; padding: 56px 16px 12px; background: linear-gradient(transparent, rgba(0,0,0,.85)); line-height: 1.35; }
+.earth-pic strong { display: block; font: 400 30px/1.25 Anton, Impact, sans-serif; color: #ffef4f; }
+.earth-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.earth-btns .btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+
 @media (max-width: 760px) {
   html { scroll-padding-top: 108px; }
   .bar { flex-wrap: wrap; height: 100px; gap: 0; align-content: center; }
@@ -164,6 +174,9 @@ li { margin-bottom: 4px; }
   .camps th, .camps td { border: 0; padding: 0; }
   .camps .note-text { grid-column: 1 / -1; margin-top: 4px; }
   .unesco { flex-direction: column; }
+  .earth-pic img { aspect-ratio: 2 / 1; object-position: 20% 50%; }
+  .earth-pic span { display: block; position: relative; font-size: 15px; padding: 8px 12px 10px; background: #000; } /* under the picture: on it, the text hid the trail */
+  .earth-pic strong { font-size: 24px; }
   .grid { grid-template-columns: 1fr 1fr; } /* v1.6 BEFORE: 3 across. WHY: titles under the photos need the width. NOW: 2 */
   .links { grid-template-columns: 1fr 1fr; }
   .pano img { height: 300px; }

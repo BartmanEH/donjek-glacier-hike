@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.40: the Google Earth links are now a card between the map and the camp spots (BEFORE: text in the map caption): picture `img/google-earth.jpg` (Bart's screenshot of Atlas Pass, cropped), which opens his shared project at about that view, and two buttons, Open Google Earth and Download KML.
+
 v1.39: the map caption links Bart's shared Google Earth project (made from `donjek-hike.kml`, kept in his Google Drive) and offers the KML file for download. The project is a copy: after moving photos, rerun `tools/make_kml.py` and Bart re-imports it.
 
 Google Earth file (2026-12-21, no site change): `donjek-hike.kml` (served at `/donjek-hike.kml`, not linked from the page) has the GPS trail, the car, camps 1 to 8 and the 42 photos (thumbnail and text, linking to the site's pictures), opening on Atlas Pass from the north-east. Made by `python3 tools/make_kml.py`, which takes the photo places from the live sheet (else `tools/photos.json`): run it again after moving photos.
