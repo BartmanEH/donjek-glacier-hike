@@ -440,61 +440,43 @@ export async function create(stage, route, sign, photos) {
   renderer.domElement.addEventListener('pointerup', tipUp);
   renderer.domElement.addEventListener('pointercancel', tipUp);
 
-  // v1.38: "Stand here": the camera on a photo's spot at eye height, as the photographer stood. A drag turns the head (the picture follows
-  // the finger, as in Street View), a pinch or the wheel zooms the lens (1x to 8x); the orbit controls are off meanwhile. Back puts the
-  // camera where it was. WHY: Bart, 2026-12-21, of photo 33: from above "i'm still not getting that impression" of how steep it is.
-  // The facing comes from the photo's saved view (edit mode, Save view; the sheet's "Photo views" tab); without one, along the trail.
-  let stood = null, look = { yaw: 0, pitch: 0 };          // stood: the view to go back to; yaw from north toward east, pitch up, radians
-  const EYE = 0.02;                                       // 20 m: above the trail line (drawn 15 m up) and the 21 m grid's bumps
-  const aim = () => {
-    const c = Math.cos(look.pitch);
-    camera.lookAt(camera.position.x + Math.sin(look.yaw) * c, camera.position.y + Math.sin(look.pitch), camera.position.z - Math.cos(look.yaw) * c);
-    dirty = true;
-  };
-  const standLens = z => { camera.zoom = Math.max(1, Math.min(8, z)); camera.updateProjectionMatrix(); fitFlags(); dirty = true; };
+  // v1.38: "Stand here": the camera on a photo's spot near the ground, as the photographer stood, facing the photo's saved view (edit mode,
+  // Save view; the sheet's "Photo views" tab) or along the trail. Back puts the camera where it was. WHY: Bart, 2026-12-21, of photo 33:
+  // from above "i'm still not getting that impression" of how steep it is.
+  // v1.38.1 BEFORE (v1.38): a look-around-in-place mode, 20 m up, with the usual controls off (a drag turned the head, pinch zoomed the lens).
+  // WHY: Bart, 2026-12-21: "Stand Here doesn't work, none of the normal controls work in that mode"; on a steep spot facing uphill the
+  // screen was one blurred slope and nothing he knows did anything. NOW: only the camera moves (30 m up, the lowest the usual ground check
+  // allows), the view aims at the ground it faces, and every usual control works from there; it may look a little upward while standing.
+  let stood = null;                                       // the view to go back to; null when not standing
+  const EYE = 0.1;                                        // v1.38.1: 100 m, a drone over the spot (at 30 m the nearby ground, a 21 m grid under a blurred picture, filled the screen)
   const standAt = photo => {
     if (flying) fly(false);
     if (!stood) stood = { pos: camera.position.clone(), target: controls.target.clone(), zoom: camera.zoom };
-    controls.enabled = false;
     const spot = photo.camp ? route.camps[photo.camp - 1] : photo.at, v = photo.view;
-    camera.position.copy(at(spot, EYE)); camera.near = 0.002;
-    if (v) look = { yaw: v.heading * Math.PI / 180, pitch: v.pitch * Math.PI / 180 };
-    else {                                                // along the trail, level
-      const s = stops.find(q => q.photo === photo), i = s ? s.i : near(path, km(spot), 0), a = path[i], b = path[Math.min(L - 1, i + 8)];
-      look = { yaw: Math.atan2(b[0] - a[0], -(b[1] - a[1])), pitch: 0 };
-    }
-    standLens(v && v.zoom || 1); aim(); tell();
+    camera.position.copy(at(spot, EYE)); camera.near = 0.005;
+    const dir = (yaw, pitch) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    const reach = d => {                                  // where the line of sight meets the ground (km), up to 8 km
+      for (let t = 0.02; t < 8; t += Math.max(0.02, t * 0.03)) { const p = camera.position.clone().addScaledVector(d, t); if (p.y < ground(p.x, p.z)) return t; }
+      return 8;
+    };
+    // v1.38.1: with no saved view, the most open way, 8 degrees down: where the eye sees farthest, usually out over the valley.
+    // BEFORE: along the trail, which on a climb faced straight into the slope (photo 34: one blurred hillside filling the screen).
+    let yaw = 0, pitch = -8 * Math.PI / 180;
+    if (v) { yaw = v.heading * Math.PI / 180; pitch = v.pitch * Math.PI / 180; }
+    else for (let k = 0, best = -1; k < 72; k++) { const y = k * Math.PI / 36, f = reach(dir(y, pitch)); if (f > best) { best = f; yaw = y; } }
+    const d = dir(yaw, pitch), t = reach(d);
+    controls.target.copy(camera.position).addScaledVector(d, Math.max(0.5, Math.min(t, 4)));      // turns around what it faces
+    controls.maxPolarAngle = 1.65;
+    camera.zoom = v && v.zoom || 1; camera.updateProjectionMatrix(); fitFlags(); controls.rotateSpeed = controls.panSpeed = 1 / camera.zoom;
+    camera.lookAt(controls.target); controls.update(); dirty = true; tell();
   };
-  const standBack = back => {                             // back: to the view before; else the orbit view carries on from here
+  const standBack = back => {                             // back: to the view before; else just leaves the mode
     if (!stood) return;
-    camera.near = 0.02;
+    camera.near = 0.02; controls.maxPolarAngle = 1.5;
     if (back) { camera.position.copy(stood.pos); controls.target.copy(stood.target); camera.zoom = stood.zoom; }
-    else { const d = new THREE.Vector3(); camera.getWorldDirection(d); d.y = 0; d.setLength(1); controls.target.copy(camera.position).add(d); controls.target.y = ground(controls.target.x, controls.target.z); }
-    camera.updateProjectionMatrix(); fitFlags();
-    stood = null; controls.enabled = !flying; controls.rotateSpeed = controls.panSpeed = 1 / camera.zoom; controls.update(); dirty = true; tell();
+    camera.updateProjectionMatrix(); fitFlags(); controls.rotateSpeed = controls.panSpeed = 1 / camera.zoom;
+    stood = null; controls.update(); dirty = true; tell();
   };
-  const eyes = new Map();
-  let eyeGap = null;
-  const eyeSpread = () => { const [a, b] = [...eyes.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-  renderer.domElement.addEventListener('pointerdown', e => {
-    if (!stood) return;
-    eyes.set(e.pointerId, [e.clientX, e.clientY]);
-    try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* keeps working without */ }
-    eyeGap = eyes.size === 2 ? eyeSpread() : null;
-  });
-  renderer.domElement.addEventListener('pointermove', e => {
-    if (!stood || !eyes.has(e.pointerId)) return;
-    const was = eyes.get(e.pointerId); eyes.set(e.pointerId, [e.clientX, e.clientY]);
-    if (eyes.size === 2) { const d = eyeSpread(); if (eyeGap && d > 10) standLens(camera.zoom * d / eyeGap); eyeGap = d; return; }
-    if (eyes.size > 2) return;
-    const k = camera.fov * Math.PI / 180 / hgt / camera.zoom;      // a finger moves the picture as far as itself
-    look.yaw -= (e.clientX - was[0]) * k; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + (e.clientY - was[1]) * k)); aim();
-  });
-  ['pointerup', 'pointercancel'].forEach(n => renderer.domElement.addEventListener(n, e => { eyes.delete(e.pointerId); eyeGap = eyes.size === 2 ? eyeSpread() : null; }));
-  renderer.domElement.addEventListener('wheel', e => {
-    if (!stood) return;
-    e.preventDefault(); standLens(camera.zoom * Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.002));
-  }, { passive: false });
 
   let running = false, dirty = true, w = 0, hgt = 0, first = true;
   // signs, flags and the dot keep their size on screen; v1.30: also at any lens zoom (BEFORE: they grew with it)
@@ -593,10 +575,6 @@ export async function create(stage, route, sign, photos) {
       dirty = false; renderer.render(scene, camera);
       return;
     }
-    if (stood) {                                         // v1.38: standing: no orbit controls, names and flags all shown
-      if (dirty) { names.forEach(sp => { sp.visible = true; }); showPins(true); dirty = false; renderer.render(scene, camera); }
-      return;
-    }
     controls.target.x = Math.max(-EX / 2, Math.min(EX / 2, controls.target.x));      // v1.35: the border too (was WX, WZ)
     controls.target.z = Math.max(-EZ / 2, Math.min(EZ / 2, controls.target.z));
     controls.update();
@@ -617,8 +595,8 @@ export async function create(stage, route, sign, photos) {
       const was = ex; ex = k; world.scale.y = k;
       restand(); setPins(); drawTrail(); fitFlags();
       if (dot.visible) dot.position.y = ground(dot.position.x, dot.position.z) + 0.02;
-      if (stood) { camera.position.y = ground(camera.position.x, camera.position.z) + EYE; stood.pos.y *= k / was; stood.target.y *= k / was; aim(); }      // v1.38
-      else { controls.target.y *= k / was; camera.position.y *= k / was; controls.update(); }
+      if (stood) { stood.pos.y *= k / was; stood.target.y *= k / was; }      // v1.38
+      controls.target.y *= k / was; camera.position.y *= k / was; controls.update();
       dirty = true;
     },
     setBorder(canvas) {      // v1.35: the border's satellite picture (a canvas of EDGE from site.js)
@@ -692,7 +670,10 @@ export async function create(stage, route, sign, photos) {
     standAt,                                              // v1.38
     standBack() { standBack(true); },
     get standing() { return !!stood; },
-    standView() { return { heading: Math.round(((look.yaw * 180 / Math.PI) % 360 + 360) % 360 * 10) / 10, pitch: Math.round(look.pitch * 1800 / Math.PI) / 10, zoom: Math.round(camera.zoom * 100) / 100 }; },
+    standView() {                                         // the way the camera faces now, for Save view
+      const d = new THREE.Vector3(); camera.getWorldDirection(d);
+      return { heading: Math.round(((Math.atan2(d.x, -d.z) * 180 / Math.PI) % 360 + 360) % 360 * 10) / 10, pitch: Math.round(Math.asin(d.y) * 1800 / Math.PI) / 10, zoom: Math.round(Math.max(1, Math.min(8, camera.zoom)) * 100) / 100 };
+    },
     faster(k) { speed = Math.min(8, Math.max(0.25, speed * k)); tell(); },
     setPause(sec) { pauseSec = sec; if (!sec) { hold = 0; campNow = 0; } },
     // v1.34: keep = only the dot moves, the view stays (a tap on the trail when not flying); "Fly the trail" then starts there with the camera

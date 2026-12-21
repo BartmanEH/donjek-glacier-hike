@@ -87,9 +87,11 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.38.1: Stand here keeps the usual controls (Bart: "none of the normal controls work in that mode"). It only moves the camera to the photo's spot, 100 m up (lower, the nearby ground was a blur filling the screen), facing the saved view or else the most open way, 8 degrees down; drag, pinch and two fingers work as anywhere, Back returns. (v1.38 had a look-around-in-place mode with the usual controls off.) Also: the photo card no longer stacks a new × on each photo.
+
 v1.38, steep ground that looks steep (Bart, of photo 33 in Atlas Pass: "it's so steep, i'm still not getting that impression"):
 - Sun shading: the terrain (map, border, ice wall patch) is lit by a sun in the south-south-west, 35 degrees up; flat ground keeps its colour, faces toward the sun lighten and faces away darken (up to about half). Normals come from the height grids (`gridNormals` in `view3d.js`); the shader (`sunlit`) stretches them with the height button. The border's own north-west relief colours are gone (one earth colour, lit the same way).
-- Stand here: under the 3D photo card. The camera goes to the photo's spot, 20 m up (above the trail line, drawn 15 m up), facing the photo's saved view or along the trail. A drag turns the head (the picture follows the finger), a pinch or the wheel zooms the lens (1x to 8x); Back returns to the view before. Flying, the profile or a photo's goTo leave it too.
+- Stand here: under the 3D photo card. The camera goes to the photo's spot, facing the photo's saved view or along the trail; Back returns to the view before. Flying, the profile or a photo's goTo leave it too. (How it moves: see v1.38.1.)
 - Save view (edit mode, while standing): the facing (heading from north, pitch, lens) goes to the sheet's new tab "Photo views" (one row per save, the last one counts; created by the script on the first save). Everybody's page reads them with the places. Needs the new `tools/apps-script/Code.gs` pasted and deployed as a New version.
 
 v1.37, the 3D terrain from ArcticDEM (Bart: Atlas Pass "doesn't seem steep enough"):

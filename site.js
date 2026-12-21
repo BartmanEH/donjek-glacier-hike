@@ -609,6 +609,8 @@
     if (q.camp) { var b = document.createElement('strong'); b.textContent = 'Camp ' + q.camp + ', night of ' + NIGHT[q.camp - 1]; text.prepend(b); }
     // v1.23 BEFORE: disabled without a photo. WHY: a disabled button can't be swiped away. NOW: only the pointer shows it can't open.
     card.style.cursor = q.photo ? '' : 'default';
+    // v1.38.1: the old × goes first (BEFORE: each card added one more, stacked on the same spot)
+    card.querySelectorAll('.x').forEach(function (o) { o.remove(); });
     var x = document.createElement('i'); x.className = 'x'; x.textContent = '×'; x.title = 'Put away'; card.append(x);
   }
   // v1.38: "Stand here" under the photo card: the 3D camera at eye height on the photo's spot (view3d.js standAt), then "Back". In edit
@@ -631,7 +633,7 @@
     if (scene3.standing) { scene3.standBack(); return; }
     if (!shown || !shown.photo) return;
     standing = shown.photo; scene3.standAt(standing);
-    say3('Drag to look around, pinch or scroll to zoom the lens. Back returns to the view before.');
+    say3('Where the photo was taken. The usual controls work; Back returns to the view before.');      // v1.38.1 (was: drag to look around)
   });
   $('standSave').addEventListener('click', function () {
     if (!standing) return;
