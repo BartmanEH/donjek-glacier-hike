@@ -286,7 +286,26 @@ export async function create(stage, route, sign, photos) {
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.screenSpacePanning = false; controls.zoomToCursor = true;
   // v1.28: toward the pointer only for the mouse wheel; a pinch zooms on the middle of the view.
   // BEFORE: a pinch zoomed toward the point between the fingers. WHY: Bart, 2026-12-20, on his phone: "it moves the center of map".
-  renderer.domElement.parentNode.addEventListener('pointerdown', e => { controls.zoomToCursor = e.pointerType === 'mouse'; }, true);
+  // v1.29: at every touch, the point the view turns and zooms around moves to the ground in the middle of the screen (the view itself stays).
+  // BEFORE: it stayed where the last pan or tilt left it, often under a mountain or far behind what was on screen. WHY: Bart, 2026-12-20, on his
+  // iPhone: pan to the glacier toe, tilt, then pinch, and "it goes wildly out of place". NOW: a pinch zooms toward what is in the middle.
+  const centreGround = () => {
+    const o = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
+    const below = t => o.y + d.y * t < ground(o.x + d.x * t, o.z + d.z * t);
+    let t0 = 0, t = 0.01;
+    while (t < 150 && !below(t)) { t0 = t; t += Math.max(0.01, t * 0.02); }
+    if (t >= 150) return null;
+    for (let k = 0; k < 20; k++) { const m = (t0 + t) / 2; if (below(m)) t = m; else t0 = m; }
+    return o.clone().addScaledVector(d, t);
+  };
+  renderer.domElement.parentNode.addEventListener('pointerdown', e => {
+    controls.zoomToCursor = e.pointerType === 'mouse';
+    if (!controls.enabled) return;                            // flying: the flight has its own camera
+    const p = centreGround();
+    if (p && p.distanceTo(camera.position) > controls.minDistance * 1.2 && Math.abs(p.x) < WX / 2 && Math.abs(p.z) < WZ / 2) {
+      controls.target.copy(p); controls.update(); dirty = true;
+    }
+  }, true);
 
   let running = false, dirty = true, w = 0, hgt = 0, first = true;
   const size = () => {
