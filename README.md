@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.25: in 3D, photos show as pictures within 12 km of the camera (before 7 km); further away they stay camera icons.
+
 v1.24: the bottom row of both the 2D map and the 3D view is now year | Topo/Satellite | Close | camera (Bart: "replace the +/- with the year and photo buttons").
 The year picker left the top left corner; it is dimmed on Topo, and "About 2000" reads "~2000" to fit. The camera turns the photo cards off and on in 3D and the photo pins
 in 2D (each remembered on the device; camp signs and the 3D photo flags still open their photos; edit mode always shows the pins). Zoom is by pinch, wheel, double-click or keys;

@@ -226,7 +226,8 @@ export async function create(stage, route, sign, photos) {
   };
   setPins();
   const showPins = (far) => pins.forEach(n => {
-    const close = camera.position.distanceTo(n.pic.position) < 7;
+    // v1.25 BEFORE: pictures within 7 km, camera icons beyond. WHY: Bart, 2026-12-20, asked why some photos weren't there; chose 12 km. NOW: 12 km.
+    const close = camera.position.distanceTo(n.pic.position) < 12;
     if (close && !n.loaded) {
       n.loaded = true;
       const im = new Image();
