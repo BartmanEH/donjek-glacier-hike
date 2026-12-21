@@ -87,6 +87,8 @@ the older one) and "About 2000" (15 m Landsat mosaic; Esri only gives a nominal 
 Imagery Wayback, release 10 (2014-02-20), which needs no key. The archive has 200 releases but no other clean picture of this area: the 2017 release is a
 cloudy patchwork of 2011 to 2016, and everything from 2020 on is the 2019 pictures (checked 2026-12-20). The terrain's heights are separate data
 (`img/terrain/heights.bin`), so any picture can be laid over them.
+v1.33: the page loads `style.css`, `site.js` and `view3d.js` with `?v=<version>`, so each new version makes phones fetch the new files. Safari on Bart's iPhone had kept the v1.30 scripts through v1.31 and v1.32 (no version in the corner, no two-finger pan). When publishing, change the version in index.html in all three places: the footer and the two `?v=`.
+
 v1.32: two fingers slide the 3D map through the site's own touch code (the one that does the pinch), not three.js's, which still did nothing on Bart's iPhone. One finger turns the view, as before.
 
 v1.31: the version shows in small grey text in the top left corner of the map and the 3D view. Two fingers slide the 3D map again (v1.30 had switched that off by mistake: three.js ignores a pan-only setting for two fingers).

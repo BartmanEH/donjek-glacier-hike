@@ -9,7 +9,7 @@
 
   // v1.27: a note only when a newer version is live than the one this page loaded (Bart, 2026-12-20: "a toast for version", option 2).
   // Checked on opening and on coming back to the page; a tap fetches the newest files past the phone's cache and reloads.
-  var newer = $('newer'), FILES = ['index.html', 'site.js', 'style.css', 'view3d.js'];
+  var newer = $('newer'), FILES = ['index.html'];   // v1.33: the new page names its files with ?v=, so they come fresh
   function num(v) { return (v.match(/\d+/g) || []).map(Number); }
   function isNewer(a, b) { a = num(a); b = num(b); for (var i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); } return false; }
   function checkVersion() {
@@ -488,7 +488,7 @@
     if (scene3) { scene3.resume(); if (sat3Year && sat3Year !== year) show3(true); return; }
     $('cap3d').textContent = 'Loading the mountains…';
     satPicture();   // v1.10: satellite is the default, so fetch it alongside
-    Promise.all([import('./view3d.js'), getRoute()]).then(function (a) {
+    Promise.all([import('./view3d.js?v=' + $('version').textContent.replace(/^v/, '')), getRoute()]).then(function (a) {
       route = a[1];
       return a[0].create($('stage3d'), a[1], sign, a[1].photos);
     }).then(function (v) {
