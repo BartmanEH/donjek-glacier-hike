@@ -109,6 +109,12 @@ li { margin-bottom: 4px; }
 /* the photo shown while flying past its flag, or at a camp */
 #card3d { position: absolute; z-index: 1; top: 12px; right: 12px; width: min(320px, 56%); padding: 6px; border: 1px solid var(--yellow); background: rgba(0,0,0,.8); color: var(--strong); font: inherit; text-align: center; cursor: pointer; }
 #card3d[hidden] { display: none; }
+/* v1.23: the card can be swiped away (site.js); the × in its corner does the same */
+#card3d { touch-action: none; user-select: none; -webkit-user-select: none; }
+#card3d.going { transition: transform .2s ease-out, opacity .2s ease-out; }
+#card3d img { pointer-events: none; -webkit-user-drag: none; }
+#card3d .x { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; line-height: 26px; font-style: normal; font-size: 20px; color: var(--strong); background: rgba(0,0,0,.6); border-radius: 50%; }
+#card3d .x:hover { color: var(--yellow); }
 #card3d img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
 #card3d img[hidden] { display: none; }
 #card3d span { display: block; padding: 4px 2px 0; line-height: 1.3; }

@@ -511,7 +511,9 @@
     if (q.photo) im.src = q.photo.thumb;
     text.textContent = q.photo ? q.photo.title : '';
     if (q.camp) { var b = document.createElement('strong'); b.textContent = 'Camp ' + q.camp + ', night of ' + NIGHT[q.camp - 1]; text.prepend(b); }
-    card.disabled = !q.photo;
+    // v1.23 BEFORE: disabled without a photo. WHY: a disabled button can't be swiped away. NOW: only the pointer shows it can't open.
+    card.style.cursor = q.photo ? '' : 'default';
+    var x = document.createElement('i'); x.className = 'x'; x.textContent = '×'; x.title = 'Put away'; card.append(x);
   }
   function onPhoto(photo, camp, jump) {
     if (jump) { queue = []; put(photo ? { photo: photo, camp: camp } : null); return; }
@@ -534,7 +536,35 @@
     photo.shot.click();
   }
   viewer.addEventListener('close', function () { if (resume && v3.open && scene3 && !flight.flying) scene3.toggle(); resume = false; });
-  card.addEventListener('click', function () { if (shown) open(shown.photo); });
+  // v1.23: swipe the card sideways or up (or tap its ×) to put it away and see the view; the next photo still comes.
+  // BEFORE: only a tap (opens the photo) or waiting got rid of it. WHY: Brian, 2026-12-20: "swipe the photo away to see the 'street view' unobstructed".
+  var drag = null, dragged = false;
+  function away() { card.style.transform = card.style.opacity = ''; card.classList.remove('going'); put(null); }
+  card.addEventListener('pointerdown', function (e) { drag = [e.clientX, e.clientY, e.pointerId]; dragged = false; card.classList.remove('going'); });
+  card.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag[2]) return;
+    var dx = e.clientX - drag[0], dy = Math.min(0, e.clientY - drag[1]);
+    if (!dragged && Math.hypot(dx, dy) > 8) { dragged = true; try { card.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } }
+    if (dragged) { card.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; card.style.opacity = Math.max(0.2, 1 - Math.hypot(dx, dy) / 200); }
+  });
+  function let_go(e) {
+    if (!drag) return;
+    var dx = e.clientX - drag[0], dy = Math.min(0, e.clientY - drag[1]); drag = null;
+    if (!dragged) return;
+    card.classList.add('going');
+    if (Math.hypot(dx, dy) > 60) {
+      var k = 400 / Math.max(1, Math.hypot(dx, dy));
+      card.style.transform = 'translate(' + dx * k + 'px,' + dy * k + 'px)'; card.style.opacity = 0;
+      setTimeout(away, 200);
+    } else { card.style.transform = card.style.opacity = ''; }
+  }
+  card.addEventListener('pointerup', let_go);
+  card.addEventListener('pointercancel', let_go);
+  card.addEventListener('click', function (e) {
+    if (dragged) { dragged = false; return; }
+    if (e.target.classList.contains('x')) { away(); return; }
+    if (shown) open(shown.photo);
+  });
   var down = null;
   // A tap on a photo opens it; on the red trail (v1.16) the dot jumps there, as a tap on the elevation profile does, flying or not.
   // BEFORE v1.16: a tap on the trail did nothing. WHY: Bart, 2026-12-20: "clicking on the red line does nothing for me".
