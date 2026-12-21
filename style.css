@@ -187,3 +187,9 @@ li { margin-bottom: 4px; }
 
 /* v1.31: version in the map's and 3D view's top left corner, grey like the footer's */
 .ver { position: absolute; left: 8px; top: 6px; z-index: 1; color: #888; font: 12px system-ui, sans-serif; pointer-events: none; text-shadow: 0 0 3px #000; }
+
+/* v1.37: height exaggeration button, top left of the 3D view (the photo card is top right); the version moves under it */
+#exag3d { position: absolute; z-index: 1; top: 12px; left: 12px; height: 40px; display: flex; align-items: center; gap: 2px; padding: 0 10px 0 6px; border: 1px solid var(--yellow); background: rgba(0,0,0,.8); color: var(--yellow); font: inherit; font-weight: bold; cursor: pointer; touch-action: manipulation; }
+#exag3d svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#exag3d[aria-pressed="true"] { background: var(--yellow); color: var(--panel); }
+#stage3d .ver { top: 56px; left: 12px; }

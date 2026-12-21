@@ -527,6 +527,18 @@
     if (e.key === '-') middle(1 / 1.4);
   });
 
+  // v1.37: height exaggeration in the 3D view, 1x (true scale), 1.5x, 2x, 3x; remembered (Bart, 2026-12-21: "an elevation exaggeration control multiplier").
+  var EXAGS = [1, 1.5, 2, 3], exAt = 0;
+  try { exAt = Math.max(0, EXAGS.indexOf(+localStorage.getItem('exag'))); } catch (e) { /* 1x */ }
+  function exag(step) {
+    if (step) exAt = (exAt + 1) % EXAGS.length;
+    var k = EXAGS[exAt], b = $('exag3d');
+    b.querySelector('span').textContent = k + '×'; b.setAttribute('aria-pressed', k > 1);
+    b.title = k > 1 ? 'Heights ' + k + ' times true. Tap for ' + (EXAGS[(exAt + 1) % EXAGS.length] === 1 ? 'true scale' : EXAGS[(exAt + 1) % EXAGS.length] + '×') : 'Height: true scale. Tap to exaggerate';
+    if (scene3) scene3.setExaggeration(k);
+    if (step) try { localStorage.setItem('exag', k); } catch (e) { /* this visit only */ }
+  }
+  $('exag3d').addEventListener('click', function () { exag(true); });
   // 3D view: the library, terrain and map are only fetched on the first click.
   var v3 = $('view3d'), scene3 = null, hint3 = $('cap3d').textContent;
   $('open3d').addEventListener('click', function () {
@@ -539,6 +551,7 @@
       return a[0].create($('stage3d'), a[1], sign, a[1].photos);
     }).then(function (v) {
       scene3 = v;
+      exag(false);
       show3(true);   // v1.10: switch to satellite (ready or nearly, fetched alongside)
       $('cap3d').textContent = hint3;
       if (v3.open) v.resume();
@@ -671,6 +684,7 @@
   // v1.34: no tap after a gesture with two or more fingers (iPhone can send one when they lift)
   var touching = 0, multi = false;
   $('stage3d').addEventListener('pointerdown', function (e) {
+    if ($('exag3d').contains(e.target)) { down = null; return; }      // v1.37: the height button is no tap on the map
     if (e.pointerType === 'touch') { if (!touching) multi = false; if (++touching > 1) multi = true; } else multi = false;
     down = card.contains(e.target) || $('cards3d').contains(e.target) ? null : [e.clientX, e.clientY];
   }, true);

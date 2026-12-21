@@ -6,17 +6,19 @@ import { Line2 } from './lib/Line2.js';
 import { LineGeometry } from './lib/LineGeometry.js';
 import { LineMaterial } from './lib/LineMaterial.js';
 
-const N = 640, M = 746, MAPW = 4800, MAPH = 5592;
+// v1.37: heights from ArcticDEM 10 m (tools/make_dem.py), a point every 21 m: 1279 x 1491. BEFORE: 640 x 746 (42 m) from coarser free tiles.
+// WHY: Bart, 2026-12-21: Atlas Pass "doesn't seem steep enough"; the ground there was 21-32 degrees where ArcticDEM shows 39-50. The border keeps 42 m (N0, M0).
+const N = 1279, M = 1491, N0 = 640, M0 = 746, MAPW = 4800, MAPH = 5592;
 // v1.22, the glacier toe in fine detail (Bart, 2026-12-20: "i'd like some vertical wall perspective at the toe"). heights.bin has a point every 42 m, which made
 // a 100 m ramp of the 45 m ice wall; toe.bin (tools/make_toe.py) splits cells I..I+NX, J..J+NY in K: every 6 m. Heights of 2019-09-08, so only with that year's picture.
-const TOE = { I: 160, J: 534, NX: 100, NY: 120, K: 7 };
+const TOE = { I: 320, J: 1068, NX: 200, NY: 240, K: 4 };      // v1.37: on the 21 m grid, a point every 5.25 m (BEFORE: 160, 534, 100, 120, 7)
 const WX = 55.66 * 0.48064, WZ = 64.848 * 0.48064;   // km on the ground: web-map metres x cos(61.27 deg)
 // v1.35: a border around the map (5 km, 10 km from v1.36) (Bart, 2026-12-21: "it looks very cut off"): border.bin (tools/make_border.py), the same grid grown by B
 // points (about 42 m apart) on every side. The map's own terrain is unchanged; the border is a ring of its own that meets it point for point.
 // v1.36: 10 km, B = 240 (BEFORE v1.35: 120, 5 km). WHY: Bart, 2026-12-21: "expand 3D view same amount again".
-const B = 240, NB = N + 2 * B, MB = M + 2 * B, EX = WX * (NB - 1) / (N - 1), EZ = WZ * (MB - 1) / (M - 1);
+const B = 240, NB = N0 + 2 * B, MB = M0 + 2 * B, EX = WX * (NB - 1) / (N0 - 1), EZ = WZ * (MB - 1) / (M0 - 1);      // B in 42 m points
 // the border's frame in web-map metres (west, north, width, height), for its satellite picture
-const EDGE = { x: -15546880 - B * 55660 / (N - 1), y: 8721044 + B * 64848 / (M - 1), w: 55660 * (NB - 1) / (N - 1), h: 64848 * (MB - 1) / (M - 1) };
+const EDGE = { x: -15546880 - B * 55660 / (N0 - 1), y: 8721044 + B * 64848 / (M0 - 1), w: 55660 * (NB - 1) / (N0 - 1), h: 64848 * (MB - 1) / (M0 - 1) };
 
 export async function create(stage, route, sign, photos) {
   const [buf, tex, bbuf] = await Promise.all([
@@ -35,7 +37,13 @@ export async function create(stage, route, sign, photos) {
   // height in km at map position u, v (0..1 from the north-west corner)
   let toeH = null, toeOn = false;      // fine heights in decimetres; whether they are showing
   const TW = TOE.NX * TOE.K + 1, TH = TOE.NY * TOE.K + 1;
-  const heightAt = (u, v) => {
+  // v1.37: heights can be exaggerated (ex, 1 to 3; Bart, 2026-12-21: "what about an elevation exaggeration control multiplier?"). The terrain
+  // meshes sit in world, stretched by ex; heightAt gives the stretched height, so the camera, trail, signs and dot stay on the ground. The
+  // elevation numbers (profile) are taken once at ex = 1.
+  let ex = 1;
+  const world = new THREE.Group(); scene.add(world);
+  const heightAt = (u, v) => rawAt(u, v) * ex;
+  const rawAt = (u, v) => {
     if (toeOn) {
       const a = (u * (N - 1) - TOE.I) * TOE.K, b = (v * (M - 1) - TOE.J) * TOE.K;
       if (a >= 0 && b >= 0 && a < TW - 1 && b < TH - 1) {
@@ -44,7 +52,7 @@ export async function create(stage, route, sign, photos) {
       }
     }
     if (u < 0 || u > 1 || v < 0 || v > 1) {      // v1.35: in the border
-      const a = Math.min(NB - 1.001, Math.max(0, u * (N - 1) + B)), b = Math.min(MB - 1.001, Math.max(0, v * (M - 1) + B));
+      const a = Math.min(NB - 1.001, Math.max(0, u * (N0 - 1) + B)), b = Math.min(MB - 1.001, Math.max(0, v * (M0 - 1) + B));
       const i = a | 0, j = b | 0, f = a - i, g = b - j, o = j * NB + i;
       return ((hb[o] * (1 - f) + hb[o + 1] * f) * (1 - g) + (hb[o + NB] * (1 - f) + hb[o + NB + 1] * f) * g) / 1000;
     }
@@ -72,10 +80,13 @@ export async function create(stage, route, sign, photos) {
   land.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   land.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   land.setIndex(new THREE.BufferAttribute(idx, 1));
+  // v1.37: once on the graphics card the big arrays are let go (heights come from h); the bounds are worked out first
+  const letGo = g => { g.computeBoundingSphere(); g.computeBoundingBox(); Object.values(g.attributes).concat(g.index || []).forEach(a => a.onUpload(function () { this.array = null; })); };
+  letGo(land);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const landMat = new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  scene.add(new THREE.Mesh(land, landMat));
+  world.add(new THREE.Mesh(land, landMat));
   let satTex = null;   // v1.9: the satellite picture (a canvas from site.js), made into a texture once
 
   let toe = null, toeTex = null, toeWanted = false;
@@ -98,7 +109,7 @@ export async function create(stage, route, sign, photos) {
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(t, 2)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     g.setIndex(new THREE.BufferAttribute(x, 1));
     toe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-    scene.add(toe);
+    world.add(toe);
   };
   const showToe = on => {
     if (toe) { toe.visible = on; toe.material.map = toeTex || landMat.map; toe.material.needsUpdate = true; }
@@ -112,7 +123,7 @@ export async function create(stage, route, sign, photos) {
   // v1.35: the 5 km border, a ring around the map's terrain (cells inside it are left out). Shaded relief until its satellite picture comes.
   const bpos = new Float32Array(NB * MB * 3), buv = new Float32Array(NB * MB * 2), bcol = new Float32Array(NB * MB * 3);
   for (let j = 0, k = 0; j < MB; j++) for (let i = 0; i < NB; i++, k++) {
-    bpos[k * 3] = ((i - B) / (N - 1) - 0.5) * WX; bpos[k * 3 + 1] = hb[k] / 1000; bpos[k * 3 + 2] = ((j - B) / (M - 1) - 0.5) * WZ;
+    bpos[k * 3] = ((i - B) / (N0 - 1) - 0.5) * WX; bpos[k * 3 + 1] = hb[k] / 1000; bpos[k * 3 + 2] = ((j - B) / (M0 - 1) - 0.5) * WZ;
     buv[k * 2] = i / (NB - 1); buv[k * 2 + 1] = 1 - j / (MB - 1);
     const e = hb[j * NB + Math.min(NB - 1, i + 1)] - hb[j * NB + Math.max(0, i - 1)], n = hb[Math.min(MB - 1, j + 1) * NB + i] - hb[Math.max(0, j - 1) * NB + i];
     const lit = Math.max(0.35, Math.min(1.25, 0.85 - (e - n) / 2 / 84 * 0.9));      // light from the north-west; 84 m = two points
@@ -120,7 +131,7 @@ export async function create(stage, route, sign, photos) {
   }
   const bidx = [];
   for (let j = 0; j < MB - 1; j++) for (let i = 0; i < NB - 1; i++) {
-    if (i >= B && i < B + N - 1 && j >= B && j < B + M - 1) continue;      // the map's own terrain
+    if (i >= B && i < B + N0 - 1 && j >= B && j < B + M0 - 1) continue;      // the map's own terrain
     const a = j * NB + i;
     bidx.push(a, a + NB, a + 1, a + 1, a + NB, a + NB + 1);
   }
@@ -128,7 +139,8 @@ export async function create(stage, route, sign, photos) {
   ring.setAttribute('position', new THREE.BufferAttribute(bpos, 3)); ring.setAttribute('uv', new THREE.BufferAttribute(buv, 2));
   ring.setAttribute('color', new THREE.BufferAttribute(bcol, 3)); ring.setIndex(new THREE.BufferAttribute(new Uint32Array(bidx), 1));
   const ringMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  scene.add(new THREE.Mesh(ring, ringMat));
+  letGo(ring);
+  world.add(new THREE.Mesh(ring, ringMat));
   let ringTex = null;
 
   // cut sides, so it looks like a solid block (v1.35: around the border; BEFORE: around the map's own terrain)
@@ -143,7 +155,7 @@ export async function create(stage, route, sign, photos) {
   }
   const wall = new THREE.BufferGeometry();
   wall.setAttribute('position', new THREE.Float32BufferAttribute(side, 3));
-  scene.add(new THREE.Mesh(wall, new THREE.MeshBasicMaterial({ color: '#4a4036', side: THREE.DoubleSide })));
+  world.add(new THREE.Mesh(wall, new THREE.MeshBasicMaterial({ color: '#4a4036', side: THREE.DoubleSide })));
 
   // the trail, 15 m above the ground so the terrain doesn't swallow it
   const red = new LineMaterial({ color: '#e00000', linewidth: 4 });
@@ -165,20 +177,26 @@ export async function create(stage, route, sign, photos) {
     c.width = w * k; c.height = hgt * k; g.scale(k, k); paint(g, w / 2, hgt / 2);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, alphaTest: 0.05 }));
-    const foot = at(p, 0); sp.position.copy(foot); sp.position.y += up; sp.center.set(0.5, 0);
+    const foot = at(p, 0); sp.position.copy(foot); sp.position.y += up; sp.center.set(0.5, 0); sp.userData.at = p; sp.userData.up = up;
     flags.push([sp, w, hgt]); poles.push(foot.x, foot.y, foot.z, sp.position.x, sp.position.y, sp.position.z);
     sp.renderOrder = 2;
     scene.add(sp);
     return sp;
   };
   const campSigns = route.camps.map((p, i) => flag(p, 0.35, 44, 28, (g, x, y) => sign(g, i + 1, x, y)));
-  flag(route.car, 0.35, 34, 34, (g, x, y) => sign(g, 0, x, y));
+  const carSign = flag(route.car, 0.35, 34, 34, (g, x, y) => sign(g, 0, x, y));
   const names = route.names.map(n => flag([n[1], n[2]], 0.5, n[0].length * 8 + 16, 22, (g, x, y) => {
     g.font = 'bold 14px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(n[0], x, y); g.fillStyle = '#fff'; g.fillText(n[0], x, y);
   }));
   names.forEach(sp => { sp.renderOrder = 1; sp.material.depthWrite = false; });   // camp signs win where they overlap
   const pole = new THREE.BufferGeometry(); pole.setAttribute('position', new THREE.Float32BufferAttribute(poles, 3));
+  const standing = [...campSigns, carSign, ...names];      // v1.37: put back on the ground when ex changes
+  const restand = () => {
+    const list = [];
+    standing.forEach(sp => { const f = at(sp.userData.at, 0); sp.position.set(f.x, f.y + sp.userData.up, f.z); list.push(f.x, f.y, f.z, f.x, f.y + sp.userData.up, f.z); });
+    pole.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); pole.computeBoundingSphere();
+  };
   scene.add(new THREE.LineSegments(pole, new THREE.LineBasicMaterial({ color: '#111' })));
 
   // Fly-through. Order in the file: [main loop 1, main loop 2 (ends at the car), first day up Burwash Creek, from the car to there].
@@ -504,6 +522,14 @@ export async function create(stage, route, sign, photos) {
     resume() { size(); if (!running) { running = true; frame(); } },
     pause() { if (flying) fly(false); running = false; },
     edge: EDGE,
+    setExaggeration(k) {      // v1.37
+      if (k === ex) return;
+      const was = ex; ex = k; world.scale.y = k;
+      restand(); setPins(); drawTrail(); fitFlags();
+      if (dot.visible) dot.position.y = ground(dot.position.x, dot.position.z) + 0.02;
+      controls.target.y *= k / was; camera.position.y *= k / was; controls.update();
+      dirty = true;
+    },
     setBorder(canvas) {      // v1.35: the border's satellite picture (a canvas of EDGE from site.js)
       if (ringTex) { ringTex.dispose(); ringTex = null; }
       if (canvas) ringTex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, anisotropy: tex.anisotropy });

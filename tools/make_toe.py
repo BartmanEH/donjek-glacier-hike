@@ -4,7 +4,7 @@ It covers the cells I0..I0+NX, J0..J0+NY of heights.bin, each split in K; at the
 (reads only the part it needs, a few MB). Keep I0, J0, NX, NY, K the same as TOE in view3d.js."""
 import os
 URL='https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/strips/s2s041/2m/n61w140/SETSM_s2s041_WV02_20190908_103001009B263400_103001009A0C0A00_2m_lsf_seg1_dem.tif'
-I0,J0,NX,NY,K=160,534,100,120,7
+I0,J0,NX,NY,K=320,1068,200,240,4      # v1.37: heights.bin is 1279 x 1491 (21 m); same area, a point every 5.25 m (BEFORE: 160,534,100,120,7 on 640 x 746, 6 m)
 # Reads a window out of a cloud GeoTIFF (float32, tiled) over http with range requests.
 import struct,urllib.request,zlib,math,array
 from concurrent.futures import ThreadPoolExecutor as T
@@ -67,7 +67,7 @@ def stereo(lat,lon):   # EPSG:3413
 def geo(px,py):        # map pixel of the 4800 x 5592 map -> lat, lon
     mx=-15546880+px/4800*55660; my=8721044-py/5592*64848; return math.degrees(2*math.atan(math.exp(my/A))-math.pi/2),math.degrees(mx/A)
 D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','img','terrain','')
-N,M=640,746; old=struct.unpack('<%dH'%(N*M),open(D+'heights.bin','rb').read())
+N,M=1279,1491; old=struct.unpack('<%dH'%(N*M),open(D+'heights.bin','rb').read())
 def coarse(u,v):
     i,j=min(N-2,int(u)),min(M-2,int(v)); a,b=u-i,v-j
     return (old[j*N+i]*(1-a)+old[j*N+i+1]*a)*(1-b)+(old[(j+1)*N+i]*(1-a)+old[(j+1)*N+i+1]*a)*b
